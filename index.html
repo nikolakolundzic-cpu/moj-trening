@@ -378,7 +378,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const EMPTY=()=>({profile:null,start:null,weights:[],done:[],skin:null});
 let pre=false,preDirty=false,S=EMPTY(),uid=null,authReady=false,saveT=null,saving=Promise.resolve(),lastSaved='',unsub=null;
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
-function doSave(){if(!uid)return;if(pre){preDirty=true;return}const u=uid;if(S.remind&&S.profile){const days={},td=today();for(const off of [0,1,2,3]){const plan=build(S.profile),wk=wkStart(off);plan.forEach((d,i)=>{const dt=dateOf(wk,i,d.dn);if(dt&&dt>=td)days[dt]=d.name})}S.remind.days=days;S.remind.until=addD(wkStart(3),6);const wt={};build(S.profile).forEach(d=>{wt[DIDX[d.dn]]=d.name});S.remind.week=wt}const body=JSON.parse(JSON.stringify(S)),js=canon(body);if(js===lastSaved)return;lastSaved=js;snapPut();saving=saving.then(()=>setDoc(doc(fdb,'users',u),body)).catch(e=>console.log('[trening] save',e));saveStats(u)}
+function doSave(){if(!uid)return;if(pre){preDirty=true;return}const u=uid;if(S.remind&&S.profile){const days={},td=today();for(const off of [0,1,2,3]){const wk=wkStart(off),plan=planFor(wk);plan.forEach((d,i)=>{const dt=dateOf(wk,i,d.dn);if(dt&&dt>=td)days[dt]=d.name})}S.remind.days=days;S.remind.until=addD(wkStart(3),6);const wt={};build(S.profile).forEach(d=>{wt[DIDX[d.dn]]=d.name});S.remind.week=wt}const body=JSON.parse(JSON.stringify(S)),js=canon(body);if(js===lastSaved)return;lastSaved=js;snapPut();saving=saving.then(()=>setDoc(doc(fdb,'users',u),body)).catch(e=>console.log('[trening] save',e));saveStats(u)}
 let lastStats='';function saveStats(u){if(!S.profile)return;const p=S.profile,wk={};for(let o=0;o>=-3;o--){const w=wkStart(o);if(!S.start||addD(w,6)>=S.start)wk[w]=summ(o).okp}
  const st={upd:today(),start:S.start||null,mode:p.mode||'klas',goal:p.goal||'',goals:goalsOf(p),lvl:String(p.lvl||''),days:+p.days||0,min:+p.min||0,trainings:trCount(),wk};const js=canon(st);if(js===lastStats)return;lastStats=js;
  saving=saving.then(()=>setDoc(doc(fdb,'stats',u),st)).catch(e=>console.log('[trening] stats',e))}
@@ -685,8 +685,9 @@ function bindPro(){
   if(draft.mode!='dnev'){draft.wd=[...new Set(draft.wd.map(Number))].sort((a,b)=>a-b);if(draft.wd.length<2||draft.wd.length>5){$('#err').textContent='Izaberi od 2 do 5 dana za trening.';return}draft.days=draft.wd.length}
   draft.goals=Object.keys(GOAL).filter(g=>draft.goals.includes(g));if(!draft.goals.length){$('#err').textContent='Izaberi bar jedan cilj.';return}draft.goal=draft.goals[0];
   if(!(w>=30&&w<=250&&h>=120&&h<=220&&age>=14&&age<=90)){$('#err').textContent='Provjeri težinu, visinu i godine.';return}
-  const first=!S.profile;
-  S.profile=Object.assign(draft,{name:$('#nm').value.trim().slice(0,30),w,h,age});
+  const first=!S.profile,newP=Object.assign(draft,{name:$('#nm').value.trim().slice(0,30),w,h,age}),planCh=!first&&JSON.stringify(build(S.profile,1,1).map(d=>[d.dn,d.ex.map(e=>e.n)]))!==JSON.stringify(build(newP,1,1).map(d=>[d.dn,d.ex.map(e=>e.n)]));
+  if(planCh)lockWeek();
+  S.profile=newP;if(planCh)afterPlanChange();
   if(first){S.start=today();S.weights=[{d:today(),kg:w}]}
   else{const l=S.weights[S.weights.length-1];if(!l||l.kg!=w)addW(w)}
   save();setTab('plan')});
@@ -889,7 +890,7 @@ function vWeek(sm){
 }
 function makeList(){
  if(!S.start)return [];const pw=wkStart(-1);if(addD(pw,6)<S.start)return [];
- const plan=build(S.profile),m=(S.marks||{})[pw]||{},seen=new Set(),out=[];
+ const plan=planFor(pw),m=(S.marks||{})[pw]||{},seen=new Set(),out=[];
  plan.forEach((d,i)=>{if(addD(pw,DIDX[d.dn])<S.start)return;d.ex.forEach((e,j)=>{if((m[i]||{})[j]!='ok'&&!seen.has(e.n)){seen.add(e.n);out.push(Object.assign({},e,{sets:2}))}})});
  return out.slice(0,6);
 }
@@ -907,13 +908,13 @@ function vEdit(d,i){
 }
 function bindEdit(){
  const on=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.addEventListener('click',()=>f(b)));
- on('[data-edit]',b=>{editDay=+b.dataset.edit;draft=build(S.profile)[editDay].ex.map(e=>e.n);render();const c=$('.editing');if(c)c.scrollIntoView({block:'start'})});
+ on('[data-edit]',b=>{editDay=+b.dataset.edit;draft=build(S.profile)[biOf(editDay)].ex.map(e=>e.n);render();const c=$('.editing');if(c)c.scrollIntoView({block:'start'})});
  on('[data-rm]',b=>{draft.splice(+b.dataset.rm,1);render()});
  on('[data-add]',b=>{if(draft.length<8){draft.push(b.dataset.add);render()}});
- on('#erec',()=>{draft=build(S.profile,1)[editDay].rec.slice();render()});
+ on('#erec',()=>{draft=build(S.profile,1)[biOf(editDay)].rec.slice();render()});
  on('#ecan',()=>{editDay=null;render()});
- on('#esave',()=>{const p=S.profile,rec=build(p,1)[editDay].rec;S.custom=S.custom||{};const c=S.custom[ckey(p)]=S.custom[ckey(p)]||{};
-  if(draft.join('|')==rec.join('|'))delete c[editDay];else c[editDay]=draft.slice();
+ on('#esave',()=>{const p=S.profile,bi=biOf(editDay),rec=build(p,1)[bi].rec;S.custom=S.custom||{};const c=S.custom[ckey(p)]=S.custom[ckey(p)]||{};
+  if(draft.join('|')==rec.join('|'))delete c[bi];else c[bi]=draft.slice();
   const wm=(S.marks||{})[wkStart(0)];if(wm)delete wm[editDay];
   const d=editDay;editDay=null;openDay=d;save();render();const cards=document.querySelectorAll('[data-go="'+d+'"]');if(cards[0])cards[0].closest('.card').scrollIntoView({block:'start'})});
 }
@@ -930,7 +931,7 @@ function dayStatus(X,plan){if(S.start&&X<S.start)return null;plan=planOf(wkOf(X)
  const st=ws.map(i=>wStat(X,plan,i)),o=st.reduce((a,b)=>a+b.o,0),n=st.reduce((a,b)=>a+b.n,0);
  const r=o>=n?'ok':o>0?'part':X<today()?'miss':'plan';return q&&(r=='miss'||r=='plan')?'part':r}
 function assign(X,v){
- const plan=build(S.profile),wk=wkOf(X);S.sched=S.sched||{};const sc=S.sched,old=wkStart(-12);
+ const wk=wkOf(X),plan=planFor(wk);S.sched=S.sched||{};const sc=S.sched,old=wkStart(-12);
  for(const k in sc)if(k<old)delete sc[k];
  if(v=='off'){sc[X]='off'}
  else{const i=+v,cur=dateOf(wk,i,plan[i].dn),def=addD(wk,DIDX[plan[i].dn]);
@@ -988,11 +989,11 @@ const pgWeek=()=>S.goalProg?Math.floor((new Date(wkStart(0)+'T12:00:00')-new Dat
 function pgEx(){const G=S.goalProg&&PGM[S.goalProg.id];if(!G)return [];if(G.eq&&S.profile&&!eqSet(S.profile).includes(G.eq))return [];const w=pgWeek();if(w<1||w>G.w.length)return [];
  return G.w[w-1].map(([n,st,v])=>{const b=EX.find(x=>x.n==n);if(!b)return null;const o=Object.assign({},b,{sets:st,pg:1});if(b.t)o.sec=v;else o.reps=v;return o}).filter(Boolean)}
 function withProg(P){const L=pgEx();if(!L.length)return P;const daily=P.length>5;
- P.forEach((d,i)=>{if(daily&&i%2)return;L.forEach(e=>{const j=d.ex.findIndex(x=>x.n==e.n);const ne=Object.assign({},e);if(d.circ&&ne.sets>d.ex[0].sets)ne.sets=d.ex[0].sets;if(j>=0&&j<d.base)d.ex[j]=ne;else if(j<0)d.ex.push(ne)})});return P}
+ P.forEach((d,i)=>{if(d.lk||(daily&&i%2))return;L.forEach(e=>{const j=d.ex.findIndex(x=>x.n==e.n);const ne=Object.assign({},e);if(d.circ&&ne.sets>d.ex[0].sets)ne.sets=d.ex[0].sets;if(j>=0&&j<d.base)d.ex[j]=ne;else if(j<0)d.ex.push(ne)})});return P}
 function vPgm(){const G=S.goalProg&&PGM[S.goalProg.id];if(!G)return '';const w=pgWeek(),N=G.w.length;
  if(w>N)return '<div class="card pgc"><b>🏆 Program „'+G.n+'” je završen!</b><p class="mute" style="margin:6px 0 10px">Probaj sada koliko možeš. Ako nije išlo do kraja, ponovi zadnje dvije nedelje.</p><div class="acts" style="justify-content:flex-start;margin:0"><button class="btn" data-pga="rep">Ponovi zadnje 2 nedelje</button><button class="btn ghost" data-pga="end">Završi program</button></div></div>';
  const L=pgEx();return '<div class="card pgc"><span class="mute">Program sa ciljem</span><p style="margin:2px 0 6px;font-size:17px"><b>'+G.n+'</b> · nedelja '+w+' od '+N+'</p><div class="bar" style="margin:0 0 8px"><div style="width:'+Math.round((w-1)/N*100)+'%"></div></div><p class="mute" style="margin:0">'+(L.length?'Ove nedelje: '+L.map(e=>e.n+' '+dose(e)).join(', ')+'. Ubačeno u '+(build(S.profile).length>5?'svaki drugi trening':'svaki trening')+'.':G.info)+(w==N?' <b>Zadnja nedelja!</b>':'')+'</p></div>'}
-function withMake(plan){const L=makeList();const P=plan.map(d=>Object.assign({},d,{ex:d.ex.slice(),base:d.ex.length}));if(!L.length)return withProg(P);L.forEach((e,j)=>{const free=P.filter(d=>!d.ex.some(x=>x.n==e.n));if(!free.length)return;const d=free.reduce((a,b)=>b.ex.length-b.base<a.ex.length-a.base?b:a);d.ex.push(Object.assign({},e,{mk:1}))});return withProg(P)}
+function withMake(plan){const L=makeList();const P=plan.map(d=>Object.assign({},d,{ex:d.ex.slice(),base:d.ex.length}));if(!L.length)return withProg(P);L.forEach((e,j)=>{const free=P.filter(d=>!d.lk&&!d.ex.some(x=>x.n==e.n));if(!free.length)return;const d=free.reduce((a,b)=>b.ex.length-b.base<a.ex.length-a.base?b:a);d.ex.push(Object.assign({},e,{mk:1}))});return withProg(P)}
 const isWt=e=>e.eq=='b'||e.eq=='t'||e.eq=='k';
 function lastLog(e){const L=(S.log||{})[e.n];return L&&L.length?L[L.length-1]:null}
 function sugKg(e){const l=lastLog(e);if(!l)return '';const kg=Math.max(0,...l.s.map(x=>+x.kg||0));if(!kg)return '';const st=+S.kgStep||(kg<10?1:2.5);return l.s.every(x=>x.r>=l.tg)?Math.round((kg+st)*10)/10:kg}
@@ -1010,7 +1011,7 @@ const STR=[
  {n:'Položaj djeteta',o:'Klekni, sjedni na pete i ispruži ruke naprijed po podu. Diši duboko.'}];
 function strDay(){return {name:'Istezanje',rest:5,ex:STR.map(x=>({n:x.n,o:x.o,s:'Diši polako i ne trzaj, istezanje treba da prija.',g:'str',eq:'0',t:1,sec:30,sets:1,st:[]}))}}
 function nextTr(){const td=today();let best=null;
- for(const off of [0,1]){const plan=build(S.profile),wk=wkStart(off),m=(S.marks||{})[wk]||{};
+ for(const off of [0,1]){const wk=wkStart(off),plan=planFor(wk),m=(S.marks||{})[wk]||{};
   plan.forEach((d,i)=>{const dt=dateOf(wk,i,d.dn);if(!dt||dt<td)return;const dm=m[i]||{};if(dt==td&&d.ex.every((_,j)=>dm[j]=='ok'))return;if(!best||dt<best.dt)best={dt,i,d,off}})}
  return best}
 function quickDay(){const n=nextTr(),plan=build(S.profile),d=n&&n.off==0?n.d:plan[0];
@@ -1021,7 +1022,7 @@ const pl=(n,a,b,c)=>{const t=n%10,h=n%100;return n+' '+(t==1&&h!=11?a:t>=2&&t<=4
 const nEx=n=>pl(n,'vježba','vježbe','vježbi');
 function vPlan(){
  if(!S.profile)return vPro();
- const p=S.profile,plan=withMake(build(p)),wkN=week(),wk=wkStart(0),m=(S.marks||{})[wk]||{},sm=summ(0),nx=nextTr(),td=today();
+ const p=S.profile,plan=withMake(planFor(wkStart(0))),wkN=week(),wk=wkStart(0),m=(S.marks||{})[wk]||{},sm=summ(0),nx=nextTr(),td=today();
  const mkAll=plan.reduce((a,d,i)=>a.concat(d.ex.map((e,j)=>e.mk?((m[i]||{})[j]=='ok'):null).filter(x=>x!==null)),[]);
  const nxBig=nx?(nx.dt==td?'Danas':nx.dt==addD(td,1)?'Sjutra':wdOf(nx.dt)):'';
  return '<h2 class="ios-t">Plan</h2>'+(W&&W.ph!='done'?'<div class="card nextc"><span class="mute">Trening u toku</span><p style="margin:0;font-size:17px"><b>'+esc(W.d.name)+'</b> · vježba '+(W.i+1)+' od '+W.d.ex.length+'</p><button class="btn" type="button" id="resume">Nastavi</button></div>':nx?'<div class="card nextc"><span class="mute">Sledeći trening</span><div class="nxrow"><b class="pct">'+nxBig+'</b><span class="mute">'+(nxBig==wdOf(nx.dt)?'':wdOf(nx.dt).toLowerCase()+', ')+fmtD(nx.dt)+'</span></div><p style="margin:2px 0 12px"><b>'+nx.d.name+'</b> · '+nEx(nx.d.ex.length)+'</p>'+
@@ -1032,12 +1033,12 @@ function vPlan(){
  '<p class="ios-h">Dani treninga</p><div class="daylist">'+plan.map((d,i)=>{if(editDay===i)return vEdit(d,i);const dm=m[i]||{},all=d.ex.every((_,j)=>dm[j]=='ok'),bn=d.base||d.ex.length,op=openDay===i;
   const dt=dateOf(wk,i,d.dn),o=d.ex.filter((_,j)=>dm[j]=='ok').length,x=d.ex.filter((_,j)=>dm[j]=='no').length;
   const st=S.start&&dt&&dt<S.start&&!o?'<span class="tag">Prije početka</span>':all?'<span class="tag ok">✓ Odrađeno</span>':o?'<span class="tag">'+o+'/'+d.ex.length+'</span>':dt&&dt<td?'<span class="tag no">Propušteno</span>':dt==td?'<span class="tag today">Danas</span>':x?'<span class="tag">✗ '+x+'</span>':'';
-  const head='<button class="dayh" data-open="'+i+'" aria-expanded="'+op+'"><span class="dl"><b>'+d.dn+'</b> <span class="mute">'+(dt?(dt==addD(wk,DIDX[d.dn])?fmtD(dt):'→ '+wdOf(dt).slice(0,3).toLowerCase()+' '+fmtD(dt)):'nije raspoređeno')+'</span><br><span class="mute">'+(d.custom?'Tvoj izbor':d.name)+' · '+nEx(d.ex.length)+'</span></span>'+st+'<span class="chev" aria-hidden="true">›</span></button>';
+  const head='<button class="dayh" data-open="'+i+'" aria-expanded="'+op+'"><span class="dl"><b>'+d.dn+'</b> <span class="mute">'+(dt?(dt==addD(wk,DIDX[d.dn])?fmtD(dt):'→ '+wdOf(dt).slice(0,3).toLowerCase()+' '+fmtD(dt)):'nije raspoređeno')+'</span><br><span class="mute">'+(d.custom&&!d.lk?'Tvoj izbor':d.name)+(d.lk?' · prije promjene plana':'')+' · '+nEx(d.ex.length)+'</span></span>'+st+'<span class="chev" aria-hidden="true">›</span></button>';
   const sc=all?' s-ok':o?' s-part':dt&&dt<td&&!(S.start&&dt<S.start)?' s-miss':'';
   if(!op)return '<div class="card dayc'+sc+(dt==td?' today':'')+'">'+head+'</div>';
   return '<div class="card dayc open'+sc+(dt==td?' today':'')+'" id="day'+i+'">'+head+'<div class="dayb"><p class="mute" style="margin:0">'+(d.circ?'Kružno: '+pl(d.ex[0].sets,'krug','kruga','krugova')+', pauza '+d.rest+' s između vježbi.':'Odmor između serija: '+d.rest+' s.')+' Označi ✓ ili ✗ za svaku vježbu.</p><ol class="ex">'+
   (()=>{const ix=d.ex.map((e,j)=>j),sec=(f,h)=>{const q=ix.filter(f);return q.length?(h?'</ol><h3 class="gh">'+h+'</h3><ol class="ex">':'')+q.map(j=>exLi(d.ex[j],wk+'|'+i+'|'+j,dm[j])).join(''):''};return sec(j=>j<bn&&!d.ex[j].pg)+sec(j=>j>=bn&&d.ex[j].mk,'Nadoknada iz prošle nedelje')+sec(j=>d.ex[j].pg,'Program: '+(PGM[(S.goalProg||{}).id]||{}).n+' · nedelja '+pgWeek())})()+
-  '</ol><div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn" data-go="'+i+'">Počni trening</button><button class="btn ghost" data-edit="'+i+'">Izaberi vježbe</button></div></div></div>'}).join('')+'</div>'+
+  '</ol><div class="acts" style="justify-content:flex-start;margin-top:0"><button class="btn" data-go="'+i+'">'+(d.lk?'Ponovi trening':'Počni trening')+'</button>'+(d.lk?'':'<button class="btn ghost" data-edit="'+i+'">Izaberi vježbe</button>')+'</div></div></div>'}).join('')+'</div>'+
  '<p class="ios-h">Dodatno</p><div class="ios"><button type="button" class="irow" id="quick">Kratki trening · 10 min<span>›</span></button><button type="button" class="irow" id="strb">Istezanje · 3 min<span>›</span></button></div><p class="ios-f">Kratki trening se u kalendaru računa kao djelimično odrađen dan.</p>'+
  '<p class="ios-f">Plan postaje teži poslije svake dvije nedelje u kojima odradiš bar 80%. Do sada takvih nedelja: '+qualW()+'.'+(S.adj?' Po tvojim ocjenama treninzi su '+(S.adj>0?'pojačani':'olakšani')+' za '+Math.abs(S.adj*2)+' ponavljanja.':'')+'</p>'+
  '<p class="ios-h">Zagrijavanje prije treninga</p><div class="ios">'+WARM.map(w=>'<div class="irow" style="cursor:default">'+w.replace(' — ','<span style="font-size:15px">')+'</span></div>').join('')+'</div>'+
@@ -1072,7 +1073,7 @@ let wT0=null,wEnd=null;
 const fmtE=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const elTxt=()=>{const e=fmtE((wEnd||(W&&W.paused&&W.pT)||Date.now())-(wT0||Date.now())),p=S.profile;return isDaily(p)&&W&&W.mode!='str'?e+' <small>/ '+(p.min||20)+':00</small>':e};
 setInterval(()=>{const el=document.getElementById('elapsed');if(el&&wT0&&!wEnd)el.innerHTML=elTxt()},500);
-function startW(k,noWarm){wake();if(!noWarm||!wT0){wT0=Date.now();wEnd=null}if(S.autoWS&&!noWarm){W={k:-1,mode:'warm',next:k,d:warmDay(),i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say('Zagrijavanje. Prva vježba: '+W.d.ex[0].n);setTab('go');return}const d=withMake(build(S.profile))[k];W={k,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say(S.voice?'Prva vježba: '+d.ex[0].n+', '+sayDose(d.ex[0]):'');setTab('go')}
+function startW(k,noWarm){wake();if(!noWarm||!wT0){wT0=Date.now();wEnd=null}if(S.autoWS&&!noWarm){W={k:-1,mode:'warm',next:k,d:warmDay(),i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say('Zagrijavanje. Prva vježba: '+W.d.ex[0].n);setTab('go');return}const d=withMake(planFor(wkStart(0)))[k];W={k,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say(S.voice?'Prva vježba: '+d.ex[0].n+', '+sayDose(d.ex[0]):'');setTab('go')}
 function stopTick(){clearInterval(tick);tick=null}
 let vVoice=null;
 let vUnl=0;
@@ -1265,13 +1266,46 @@ onAuthStateChanged(auth,async u=>{
  if(wasPre){if(canon(S)!==before&&!W&&editDay===null)render();return}
  tab=S.profile?'plan':'pro';render();
 });
-function firstAct(){let best=null;const plan=S.profile?build(S.profile,0,1):[];
- for(const wk in (S.marks||{})){const w=S.marks[wk];for(const d in w){if(!w[d]||!Object.keys(w[d]).length)continue;const pd=plan[+d];const dd=d=='n'||!pd?wk:(dateOf(wk,+d,pd.dn)||addD(wk,DIDX[pd.dn]));if(!best||dd<best)best=dd}}
+function firstAct(){let best=null;
+ for(const wk in (S.marks||{})){const w=S.marks[wk],plan=S.profile?planOf(wk):[];for(const d in w){if(!w[d]||!Object.keys(w[d]).length)continue;const pd=plan[+d];const dd=d=='n'||!pd?wk:(dateOf(wk,+d,pd.dn)||addD(wk,DIDX[pd.dn]));if(!best||dd<best)best=dd}}
  for(const x of S.done||[])if(!best||x.d<best)best=x.d;for(const q in S.quick||{})if(!best||q<best)best=q;return best}
 
 // ---------- istorija plana po nedeljama ----------
-function planOf(wk){const h=(S.hist||{})[wk];if(h&&wk<wkStart(0))return h.map(d=>({dn:d.dn,name:d.n,ex:(d.e||[]).map(n=>({n}))}));return build(S.profile,0,1)}
-function snapWeek(){if(!S.profile)return false;const wk=wkStart(0),sn=build(S.profile,0,1).map(d=>({dn:d.dn,n:d.name,e:d.ex.map(e=>e.n)}));S.hist=S.hist||{};
+// Kad se plan promijeni usred nedelje, već odrađeni dani te nedelje ostaju zaključani sa svojim vježbama i oznakama.
+const dIdx=dt=>(new Date(dt+'T12:00:00').getDay()+6)%7;
+function planFor(wk,nb){const B=build(S.profile,0,nb),L=S.lock;if(!L||L.wk!==wk||!(L.days||[]).length)return B;
+ const ld=L.days.map(x=>Object.assign({},x,{lk:1,ex:x.ex.map(e=>Object.assign({},EX.find(z=>z.n==e.n)||{st:[],g:'core',eq:'0'},e)),base:x.base||x.ex.length,rec:x.ex.map(e=>e.n),slots:[]}));
+ const used=new Set(ld.map(x=>x.dn));
+ return ld.concat(B.map((d,i)=>Object.assign({},d,{bi:i})).filter(d=>!used.has(d.dn))).sort((a,b)=>DIDX[a.dn]-DIDX[b.dn]||(b.lk?1:0)-(a.lk?1:0))}
+const biOf=i=>{const d=planFor(wkStart(0))[i];return d&&d.bi!==undefined?d.bi:i};
+const lockDay=(d,dm,dt)=>({dn:WDN[dIdx(dt)],name:d.name,rest:d.rest,circ:d.circ,base:d.base||d.ex.length,ex:d.ex.map(e=>{const o={n:e.n,sets:e.sets};['reps','sec','t','mk','pg'].forEach(k=>{if(e[k]!==undefined)o[k]=e[k]});return o}),dm:Object.assign({},dm)});
+function lockWeek(){if(!S.profile)return;const wk=wkStart(0),P=withMake(planFor(wk)),m=(S.marks||{})[wk]||{},keep=[],seen=new Set();
+ P.forEach((d,i)=>{const dm=m[i];if(!dm||!Object.values(dm).includes('ok'))return;const dt=dateOf(wk,i,d.dn)||addD(wk,DIDX[d.dn]);if(seen.has(dt))return;seen.add(dt);keep.push(lockDay(d,dm,dt))});
+ if(keep.length)S.lock={wk,days:keep};else if(S.lock&&S.lock.wk==wk)delete S.lock}
+function afterPlanChange(){const wk=wkStart(0);S.sched=S.sched||{};for(let k=0;k<7;k++)delete S.sched[addD(wk,k)];S.marks=S.marks||{};const nm={};
+ if(S.lock&&S.lock.wk==wk)planFor(wk).forEach((d,i)=>{if(d.lk&&d.dm)nm[i]=d.dm});S.marks[wk]=nm}
+// jednom: vrati treninge ove nedelje koji su se izgubili pri ranijoj promjeni plana (iz zapisa odrađenih vježbi)
+function recoverWeek(){if(S.rec1||!S.profile)return false;S.rec1=1;const wk=wkStart(0),td=today(),P=planFor(wk),m=(S.marks||{})[wk]||{};
+ const hasOk=i=>Object.values(m[i]||{}).includes('ok'),logOn=dt=>Object.keys(S.log||{}).filter(n=>(S.log[n]||[]).some(x=>x.d==dt)),
+  fits=(d,names)=>d&&d.ex.filter(e=>names.includes(e.n)).length>=Math.ceil(names.length/2),add=[];
+ for(const x of (S.done||[])){if(!(x.d>=wk&&x.d<=td&&x.k>=0)||add.some(a=>a.dt==x.d))continue;const names=logOn(x.d);if(!names.length)continue;
+  if(hasOk(x.k)&&fits(P[x.k],names))continue;const i=P.findIndex((d,j)=>dateOf(wk,j,d.dn)==x.d);if(i>=0&&hasOk(i)&&fits(P[i],names))continue;
+  const ex=names.map(n=>{const l=(S.log[n]||[]).filter(y=>y.d==x.d).pop(),b=EX.find(z=>z.n==n)||{},o={n,sets:(l.s||[]).length||1};if(b.t||P.some(d=>d.circ))o.t=1;if(o.t)o.sec=l.tg;else o.reps=l.tg;return o});
+  add.push({dt:x.d,ex})}
+ if(!add.length)return false;
+ const key=d=>d.lk?'L'+d.dn:'B'+d.bi,old=P.map(key);
+ S.lock=S.lock&&S.lock.wk==wk?S.lock:{wk,days:[]};
+ add.forEach(a=>{const dm={},dn=WDN[dIdx(a.dt)];a.ex.forEach((_,j)=>dm[j]='ok');S.lock.days=S.lock.days.filter(x=>x.dn!=dn);S.lock.days.push({dn,name:'Odrađeni trening',rest:20,circ:P.some(d=>d.circ),base:a.ex.length,ex:a.ex,dm})});
+ const N=planFor(wk),nk=N.map(key),nm={},weekLog=new Set(),doneD=new Set((S.done||[]).map(x=>x.d));
+ for(let k=0;k<7;k++)logOn(addD(wk,k)).forEach(n=>weekLog.add(n));
+ N.forEach((d,i)=>{if(d.lk&&add.some(a=>WDN[dIdx(a.dt)]==d.dn)){nm[i]=d.dm;return}const o=old.indexOf(nk[i]);if(o<0||!m[o])return;
+  const dt=addD(wk,DIDX[d.dn]),okN=d.ex.filter((e,j)=>m[o][j]=='ok').map(e=>e.n);
+  if(!d.lk&&dt<=td&&okN.length&&!okN.some(n=>weekLog.has(n))&&!doneD.has(dt))return;nm[i]=m[o]});
+ S.marks=S.marks||{};S.marks[wk]=nm;
+ if(S.sched)for(let k=0;k<7;k++){const dt=addD(wk,k),v=S.sched[dt];if(typeof v=='number'){const o=nk.indexOf(old[v]);if(o>=0)S.sched[dt]=o;else delete S.sched[dt]}}
+ return true}
+function planOf(wk){const h=(S.hist||{})[wk];if(h&&wk<wkStart(0))return h.map(d=>({dn:d.dn,name:d.n,ex:(d.e||[]).map(n=>({n}))}));return planFor(wk,1)}
+function snapWeek(){if(!S.profile)return false;const wk=wkStart(0),sn=planFor(wk,1).map(d=>({dn:d.dn,n:d.name,e:d.ex.map(e=>e.n)}));S.hist=S.hist||{};
  if(JSON.stringify(S.hist[wk])===JSON.stringify(sn))return false;S.hist[wk]=sn;const old=wkStart(-26);for(const k in S.hist)if(k<old)delete S.hist[k];return true}
 // ---------- rekordi i značke ----------
 function trCount(){let n=0;for(const wk in (S.marks||{}))for(const d in S.marks[wk]){if(d=='n')continue;const v=S.marks[wk][d]||{};if(Object.values(v).includes('ok'))n++}return n+Object.keys(S.quick||{}).length}
@@ -1311,6 +1345,8 @@ document.addEventListener('touchend',e=>{if(swX===null)return;const t=e.changedT
  swDir=dx<0?1:-1;setTab(TABS[n]);window.scrollTo(0,0)},{passive:true});
 let lastTab=null;
 function render(){
+ if(S.lock&&S.lock.wk<wkStart(-1))delete S.lock;
+ if(recoverWeek())save();
  if(snapWeek())save();
  if(S.profile&&!S.began){const f=firstAct(),td=today();if(f){S.began=1;S.start=f>td?td:f;save()}else if(S.start!==td){S.start=td;save()}}
  if(S.log||S.custom){const fx=n=>String(n).replace(/u\u0107ic/g,'učic').replace('Visenje na \u0161ipci','Visenje na vratilu');
