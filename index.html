@@ -460,7 +460,7 @@ const T={
  fb:{n:'Cijelo tijelo B',s:['noge','vuc','gur','core','kar']}
 };
 const DAYS={2:[['Ponedeljak','fa'],['Četvrtak','fb']],3:[['Ponedeljak','noge'],['Srijeda','gor'],['Petak','fb']],4:[['Ponedeljak','noge'],['Utorak','gor'],['Četvrtak','kar'],['Petak','fa']],5:[['Ponedeljak','noge'],['Utorak','gor'],['Srijeda','kar'],['Petak','fa'],['Subota','fb']]};
-const GOAL={mrs:{n:'Mršavljenje',sets:3,reps:15,rest:40,sec:30},zat:{n:'Zatezanje',sets:3,reps:12,rest:60,sec:30},def:{n:'Definicija mišića',sets:4,reps:10,rest:75,sec:40},sna:{n:'Snaga',sets:4,reps:8,rest:90,sec:30},kon:{n:'Kondicija',sets:3,reps:15,rest:30,sec:40},zdr:{n:'Zdravlje i pokretljivost',sets:2,reps:10,rest:75,sec:30}};
+const GOAL={mrs:{n:'Mršavljenje',sets:3,reps:15,rest:40,sec:30},zat:{n:'Zatezanje',sets:3,reps:12,rest:60,sec:30},def:{n:'Definicija mišića',sets:4,reps:10,rest:75,sec:40},sna:{n:'Snaga',sets:4,reps:8,rest:90,sec:30},kon:{n:'Kondicija',sets:3,reps:15,rest:30,sec:40},zdr:{n:'Zdravlje i pokretljivost',sets:2,reps:10,rest:75,sec:30},dob:{n:'Dobijanje na težini',sets:3,reps:10,rest:75,sec:35}};
 const goalsOf=p=>{const g=(Array.isArray(p.goals)?p.goals:[]).filter(x=>GOAL[x]);return g.length?g:[GOAL[p.goal]?p.goal:'zat']};
 const hasG=(p,g)=>goalsOf(p).includes(g);
 const gp=p=>{const L=goalsOf(p).map(g=>GOAL[g]),av=k=>Math.round(L.reduce((a,x)=>a+x[k],0)/L.length);return {n:L.map(x=>x.n).join(' + '),sets:av('sets'),reps:av('reps'),rest:Math.round(av('rest')/5)*5,sec:Math.round(av('sec')/5)*5}};
@@ -642,6 +642,7 @@ function vPro(){
  '<div class="row"><div><label for="w">Težina kg</label><input id="w" type="number" inputmode="decimal" min="30" max="250" step="0.1" required value="'+esc(p.w)+'"></div>'+
  '<div><label for="h">Visina cm</label><input id="h" type="number" inputmode="numeric" min="120" max="220" required value="'+esc(p.h)+'"></div>'+
  '<div><label for="ag">Godine</label><input id="ag" type="number" inputmode="numeric" min="14" max="90" required value="'+esc(p.age)+'"></div></div>'+
+ '<div class="row"><div><label for="tw">Ciljna težina kg <span class="mute" style="font-weight:400">(nije obavezno)</span></label><input id="tw" type="number" inputmode="decimal" min="30" max="250" step="0.5" value="'+esc(p.tw||'')+'"></div></div>'+
  sr('Pol',chips('sex',[['m','Muški'],['z','Ženski']]))+
  sr('Posao',chips('job',[['sjed','Sjedim'],['noge','Stojim'],['fiz','Težak']]))+
  '<label>Cilj <span class="mute" style="font-weight:400">(može više)</span></label>'+chips('goals',Object.entries(GOAL).map(([k,v])=>[k,v.n]),1)+'<p class="mute" style="margin:5px 0 0">Kad izabereš više ciljeva, serije, ponavljanja i pauze su između njih, a kardio ide ako je među njima mršavljenje, kondicija ili definicija.</p>'+
@@ -691,8 +692,9 @@ function bindPro(){
   if(g.dataset.m){const a=draft[k],vv=k=='wd'?+v:v,i=a.indexOf(vv);i<0?a.push(vv):a.splice(i,1);b.classList.toggle('on')}
   else{draft[k]=k=='days'||k=='min'?+v:v;g.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c==b))}vis()}));
  $('#f').addEventListener('submit',e=>{e.preventDefault();
-  const w=+$('#w').value,h=+$('#h').value,age=+$('#ag').value;
+  const w=+$('#w').value,h=+$('#h').value,age=+$('#ag').value,tw=+$('#tw').value;if(tw>=30&&tw<=250)draft.tw=tw;else delete draft.tw;
   if(draft.mode!='dnev'){draft.wd=[...new Set(draft.wd.map(Number))].sort((a,b)=>a-b);if(draft.wd.length<2||draft.wd.length>5){$('#err').textContent='Izaberi od 2 do 5 dana za trening.';return}draft.days=draft.wd.length}
+  if(!draft.sex){$('#err').textContent='Izaberi pol, treba za računanje ishrane.';return}
   draft.goals=Object.keys(GOAL).filter(g=>draft.goals.includes(g));if(!draft.goals.length){$('#err').textContent='Izaberi bar jedan cilj.';return}draft.goal=draft.goals[0];
   if(!(w>=30&&w<=250&&h>=120&&h<=220&&age>=14&&age<=90)){$('#err').textContent='Provjeri težinu, visinu i godine.';return}
   const first=!S.profile,newP=Object.assign(draft,{name:$('#nm').value.trim().slice(0,30),w,h,age}),planCh=!first&&JSON.stringify(build(S.profile,1,1).map(d=>[d.dn,d.ex.map(e=>e.n)]))!==JSON.stringify(build(newP,1,1).map(d=>[d.dn,d.ex.map(e=>e.n)]));
@@ -1177,6 +1179,8 @@ function vNap(){
  if(!S.profile)return vPro();
  const ws=S.weights,f=ws[0],l=ws[ws.length-1],diff=f&&l?(l.kg-f.kg):0,b=bmi(S.profile);
  return '<h2 class="ios-t">Napredak</h2><div class="stats">'+stat((l?l.kg:'–')+' kg','trenutno')+stat((diff>0?'+':'')+diff.toFixed(1)+' kg','od početka')+stat(b.toFixed(1),'BMI · '+bmiTxt(b))+'</div>'+
+ (()=>{const p=S.profile,tw=+p.tw,c=l?l.kg:+p.w;if(!tw)return '';const st=f?f.kg:+p.w,left=tw-c,tot=tw-st,pc=Math.abs(tot)<0.05?100:Math.max(0,Math.min(100,Math.round((c-st)/tot*100))),done=Math.abs(left)<0.25||(tot>0?left<=0:left>=0);
+  return '<div class="card pgc" style="margin-bottom:14px"><span class="mute">Ciljna težina</span><p style="margin:2px 0 6px;font-size:17px"><b>'+tw+' kg</b> · '+(done?(p.sex=='m'?'stigao':'stigla')+' si do cilja 🎉':'još '+(left>0?'+':'')+left.toFixed(1)+' kg')+'</p><div class="bar" style="margin:0 0 6px"><div style="width:'+pc+'%"></div></div><p class="mute" style="margin:0">Od '+st+' kg na početku do '+tw+' kg. '+(done?'':'Uz 0,25–0,5 kg nedeljno, to je oko '+Math.max(1,Math.round(Math.abs(left)/0.375))+' nedelja.')+'</p></div>'})()+
  '<p class="ios-h">Težina</p><div class="card" style="margin-top:0"><form id="wf" style="display:flex;gap:10px"><input id="nw" type="number" inputmode="decimal" step="0.1" min="30" max="250" placeholder="Današnja težina, npr. 64.5" aria-label="Težina u kg" required><button class="btn" style="flex:none">Dodaj</button></form>'+
  (ws.length>1?'<div class="fig" style="min-height:200px;margin-top:12px"><svg id="ch" role="img" aria-label="Grafikon težine"></svg></div>':'<p class="mute" style="margin-bottom:0">Grafikon se pojavljuje kad upišeš bar dva mjerenja.</p>')+
  (ws.length?'<details class="wlog"><summary>Sva mjerenja ('+ws.length+')</summary><table>'+ws.slice().reverse().map(x=>'<tr><td>'+fmtD(x.d)+x.d.slice(0,4)+'.'+'</td><td class="n">'+x.kg+' kg</td><td class="n"><button class="x" data-del="'+x.d+'" aria-label="Obriši">×</button></td></tr>').join('')+'</table></details>':'')+'</div>'+
@@ -1190,13 +1194,13 @@ function nutri(p){if(!p.sex)return null;const w=+p.w,h=+p.h,a=+p.age;
  const bmr=10*w+6.25*h-5*a+(p.sex=='m'?5:-161);
  const act=isDaily(p)?(p.min==30?1.5:1.45):({2:1.375,3:1.45,4:1.5,5:1.55})[p.days]||1.45;
  const tdee=bmr*(act+({sjed:0,noge:0.1,fiz:0.2})[p.job||'sjed']);
- const minor=a<18,f=minor?1:Math.round(gAvg(p,{mrs:0.8,def:0.9,zat:0.95,sna:1.1,kon:1,zdr:1},1)*100)/100;
+ const minor=a<18,f=minor?1:Math.round(gAvg(p,{mrs:0.8,def:0.9,zat:0.95,sna:1.1,kon:1,zdr:1,dob:1.12},1)*100)/100;
  let kc=tdee*f;if(f<1)kc=Math.max(kc,p.sex=='m'?1500:1200,bmr*1.05);kc=Math.round(kc/50)*50;
- const pr=Math.round(w*Math.max(...goalsOf(p).map(g=>({mrs:1.8,def:2,zat:1.6,sna:1.8,kon:1.4,zdr:1.2})[g]||1.6))),fat=Math.round(w*0.9),carb=Math.max(0,Math.round((kc-pr*4-fat*9)/4));
+ const pr=Math.round(w*Math.max(...goalsOf(p).map(g=>({mrs:1.8,def:2,zat:1.6,sna:1.8,kon:1.4,zdr:1.2,dob:1.8})[g]||1.6))),fat=Math.round(w*0.9),carb=Math.max(0,Math.round((kc-pr*4-fat*9)/4));
  return {kc,tdee:Math.round(tdee/50)*50,pr,fat,carb,water:(w*0.035).toFixed(1),f,minor}}
 function vNutri(){const p=S.profile,n=nutri(p);
- if(!n)return '<p class="ios-h">Ishrana (okvirno)</p><div class="card nap"><p class="mute">Da izračunam kalorije i proteine, u Podešavanjima izaberi pol i dnevnu aktivnost.</p><button class="btn ghost" type="button" id="topro">Otvori Podešavanja</button></div>';
- const g=n.minor?'Za mlađe od 18 godina prikazujem samo unos za održavanje težine.':n.f<1?'Za tvoj cilj to je oko '+Math.round((1-n.f)*100)+'% manje od održavanja, oko '+n.tdee+' kcal.':n.f>1?'Za snagu to je oko 10% više od održavanja, oko '+n.tdee+' kcal.':'To je unos za održavanje težine.';
+ if(!n)return '<p class="ios-h">Ishrana (okvirno)</p><div class="card nap"><p class="mute" style="margin-top:0">Da izračunam kalorije i proteine, treba mi još pol i koliko se krećeš na poslu.</p><p style="margin:10px 0 6px;font-weight:600">Pol</p><div class="chips" id="nsex"><button type="button" class="chip" data-v="z">Ženski</button><button type="button" class="chip" data-v="m">Muški</button></div><p style="margin:12px 0 6px;font-weight:600">Na poslu</p><div class="chips" id="njob">'+[['sjed','Sjedim'],['noge','Stojim'],['fiz','Težak fizički']].map(([k,t])=>'<button type="button" class="chip'+((p.job||'sjed')==k?' on':'')+'" data-v="'+k+'">'+t+'</button>').join('')+'</div></div>';
+ const g=n.minor?'Za mlađe od 18 godina prikazujem samo unos za održavanje težine.':n.f<1?'Za tvoj cilj to je oko '+Math.round((1-n.f)*100)+'% manje od održavanja, oko '+n.tdee+' kcal.':n.f>1?'Za tvoj cilj to je oko '+Math.round((n.f-1)*100)+'% više od održavanja, oko '+n.tdee+' kcal.'+(hasG(p,'dob')?' Najlakše je dodati jedan obrok ili užinu više: šaka orašastih plodova, banana, jogurt, sendvič sa sirom ili jajima. Zdrav tempo je 0,25–0,5 kg nedeljno.':''):'To je unos za održavanje težine.';
  return '<p class="ios-h">Ishrana (okvirno)</p><div class="card nap"><div class="stats" style="margin:0 0 10px">'+stat(n.kc,'kcal dnevno')+stat(n.pr+' g','proteina')+stat(n.water+' l','vode')+'</div>'+
  '<p class="mute" style="margin-top:0">'+g+' Masti oko '+n.fat+' g, ugljenih hidrata oko '+n.carb+' g.</p>'+
  '<details class="wlog" style="margin:0 0 8px"><summary>Proteini u praksi (približno)</summary><ul class="nut"><li>100 g piletine ≈ 30 g</li><li>100 g tunjevine ≈ 25 g</li><li>200 g grčkog jogurta ≈ 20 g</li><li>100 g posnog sira ≈ 15–20 g</li><li>1 jaje ≈ 6 g</li></ul></details>'+
@@ -1214,6 +1218,8 @@ function bindNap(){
  loadPhotos();
  {const x=$('#exsel');if(x)x.addEventListener('change',()=>{exSel=x.value;render()});const c=$('#exch');if(c){const ser=exSeries(exSel),k=ser.some(z=>z.kg>0);drawLine(c,ser.map(z=>k?z.kg:z.r),ser.map(z=>z.d))}}
  {const t=$('#topro');if(t)t.addEventListener('click',()=>setTab('pro'))}
+ {const j=$('#njob');if(j)j.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.profile.job=b.dataset.v;j.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x==b))});
+  const x=$('#nsex');if(x)x.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;S.profile.sex=b.dataset.v;S.profile.job=S.profile.job||'sjed';save();render()})}
  $('#mf').addEventListener('submit',e=>{e.preventDefault();const o={d:today()};let n=0;MS.forEach(([k])=>{const v=+$('#m_'+k).value;if(v>=10&&v<=250){o[k]=v;n++}});
   if(!n){$('#mmsg').textContent='Upiši bar jednu mjeru.';return}S.meas=(S.meas||[]).filter(x=>x.d!=o.d).concat(o).sort((a,b)=>a.d<b.d?-1:1);save();render()});
  document.querySelectorAll('[data-mdel]').forEach(b=>b.addEventListener('click',()=>{S.meas=(S.meas||[]).filter(x=>x.d!=b.dataset.mdel);save();render()}));
