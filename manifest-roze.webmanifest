@@ -1,0 +1,14 @@
+{
+  "name": "Moj trening",
+  "short_name": "Trening",
+  "lang": "sr-ME",
+  "start_url": "./?tema=roze",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbf6f0",
+  "theme_color": "#d6407a",
+  "icons": [
+    {"src": "icon-192-roze.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512-roze.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

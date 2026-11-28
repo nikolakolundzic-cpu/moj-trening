@@ -347,6 +347,11 @@ details[open]>*:not(summary){animation:fin .14s ease-out}
 .skel{display:grid;gap:12px}.skel i{display:block;height:84px;border-radius:18px;background:var(--card);border:1px solid var(--line);animation:sk 1s ease-in-out infinite alternate}.skel i:first-child{height:130px}
 @keyframes sk{to{opacity:.5}}
 #updbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;border:0;border-radius:99px;padding:11px 18px;background:var(--ink);color:var(--bg);font:600 15px Barlow,system-ui,sans-serif;box-shadow:0 6px 20px #0004;max-width:92vw}
+.stat span{display:block;line-height:1.3;margin-top:2px}
+.live .acts{gap:8px}
+.live .acts>.btn:not(.ghost){flex:1 1 100%;max-width:340px}
+.live .acts>.btn.ghost{flex:1 1 0;min-width:0;max-width:170px;padding-left:8px;padding-right:8px;white-space:nowrap;font-size:15px}
+.live .acts>.btn.ghost:only-child{max-width:340px}
 </style>
 </head>
 <body>
@@ -569,7 +574,8 @@ function build(p,raw,nb){
 const dose=e=>e.sets+' × '+(e.t?e.sec+' s':e.reps+(e.g=='noge'&&/Iskorak|jednoj/.test(e.n)?' po nozi':''));
 
 let skin='m';try{skin=localStorage.getItem('trening-skin')||'m'}catch(e){}
-const applySkin=()=>{document.documentElement.dataset.skin=skin;{const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.setAttribute('content',skin=='f'?'#d6407a':'#d9411f')}{let sc=null;try{sc=localStorage.getItem('trening-scheme')}catch(e){}sc=S.scheme||sc;const R=document.documentElement;if(sc=='light'||sc=='dark'){R.dataset.theme=sc;R.dataset.mine=1}else if(R.dataset.mine){delete R.dataset.theme;delete R.dataset.mine}}document.querySelectorAll('#skin button').forEach(b=>b.classList.toggle('on',b.dataset.s==skin))};
+{const t=new URLSearchParams(location.search).get('tema');if(t=='roze'||t=='narandzasta'){skin=t=='roze'?'f':'m';try{localStorage.setItem('trening-skin',skin)}catch(e){}}}
+const applySkin=()=>{document.documentElement.dataset.skin=skin;{const r=skin=='f'?'-roze':'',ai=document.querySelector('link[rel=apple-touch-icon]'),mf=document.querySelector('link[rel=manifest]');if(ai)ai.setAttribute('href','apple-touch-icon'+r+'.png');if(mf)mf.setAttribute('href','manifest'+r+'.webmanifest')}{const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.setAttribute('content',skin=='f'?'#d6407a':'#d9411f')}{let sc=null;try{sc=localStorage.getItem('trening-scheme')}catch(e){}sc=S.scheme||sc;const R=document.documentElement;if(sc=='light'||sc=='dark'){R.dataset.theme=sc;R.dataset.mine=1}else if(R.dataset.mine){delete R.dataset.theme;delete R.dataset.mine}}document.querySelectorAll('#skin button').forEach(b=>b.classList.toggle('on',b.dataset.s==skin))};
 function bindSkin(){$('#skin').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;skin=b.dataset.s;try{localStorage.setItem('trening-skin',skin)}catch(e){}applySkin();if(uid){S.skin=skin;save()}})}
 applySkin();
 let tab='plan',W=null,tick=null;busyW=()=>!!(W&&W.ph!='done');
@@ -615,7 +621,8 @@ function vPro(){
  return '<h2 class="ios-t">Podešavanja</h2>'+
  grp('Izgled',
   sr('Tema','<div class="chips" id="skin" role="group" aria-label="Tema"><button type="button" class="chip" data-s="m">Narandžasta</button><button type="button" class="chip" data-s="f">Roze</button></div>')+
-  pref('Režim','scheme',[['auto','Auto'],['light','Svijetlo'],['dark','Tamno']],'auto'))+
+  sr('Podijeli aplikaciju','<button type="button" class="btn ghost" id="shr" style="min-height:34px;padding:4px 12px;font-size:15px">Pošalji link</button>')+
+  pref('Režim','scheme',[['auto','Auto'],['light','Svijetlo'],['dark','Tamno']],'auto'),'Link koji pošalješ otvara aplikaciju u tvojoj temi. Kad je neko doda na početni ekran, i ikonica je te boje.')+
  grp('Trening',
   sr('Tajmer kreće sam',tg('auto',S.auto!==false))+
   sr('Zagrijavanje i istezanje',tg('autoWS',!!S.autoWS))+
@@ -655,6 +662,9 @@ function bindPro(){
  bindSkin();applySkin();
  document.querySelectorAll('[data-tg]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.tg;
   if(k=='auto'){if(S.auto===false)delete S.auto;else S.auto=false}else if(k=='autoWS'){if(S.autoWS)delete S.autoWS;else S.autoWS=true}else if(k=='hideHow'){if(S.hideHow)delete S.hideHow;else S.hideHow=true}else if(k=='voice'){if(S.voice)delete S.voice;else{S.voice=true;say('Glasovno vođenje je uključeno')}}else return;save();render()}));
+ {const sh=$('#shr');if(sh)sh.addEventListener('click',async()=>{const u=location.origin+location.pathname+'?tema='+(skin=='f'?'roze':'narandzasta');
+  try{if(navigator.share){await navigator.share({title:'Moj trening',text:'Aplikacija za trening',url:u});return}}catch(e){if(e&&e.name=='AbortError')return}
+  try{await navigator.clipboard.writeText(u);sh.textContent='Kopirano'}catch(e){sh.textContent=u}setTimeout(()=>{if(sh.isConnected)sh.textContent='Pošalji link'},2500)})}
  {const vt=$('#vtest');if(vt)vt.addEventListener('click',()=>{vUnlock();say('Sledeće: sklekovi, 40 sekundi',1)})}
  {const g=$('#gpc');if(g)g.addEventListener('click',e=>{const b=e.target.closest('[data-gp]');if(!b)return;const v=b.dataset.gp;if(!v)delete S.goalProg;else if(!S.goalProg||S.goalProg.id!=v)S.goalProg={id:v,start:wkStart(0)};save();render()})}
  document.querySelectorAll('[data-pref]').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('[data-pv]');if(!b)return;const k=g.dataset.pref,v=b.dataset.pv;
