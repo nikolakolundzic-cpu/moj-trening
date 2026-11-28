@@ -1250,6 +1250,16 @@ function bindLogin(){
  $('#gg').addEventListener('click',()=>{const p=new GoogleAuthProvider();signInWithPopup(auth,p).catch(e=>{if(e.code=='auth/popup-blocked')signInWithRedirect(auth,p);else fail(e)})});
  $('#fp').addEventListener('click',()=>{const em=$('#em').value.trim();if(!em)return msg('Prvo upiši email iznad.');sendPasswordResetEmail(auth,em).then(()=>msg('Poslao sam link za novu lozinku na '+em+'.',1)).catch(fail)});
 }
+// Spajanje: kad se podaci sa telefona i sa servera razlikuju, nijedan odrađen trening se ne gubi.
+function mergeS(a,b){const o=JSON.parse(JSON.stringify(a||{}));b=b||{};
+ o.marks=o.marks||{};for(const wk in b.marks||{}){const Wk=o.marks[wk]=o.marks[wk]||{};for(const d in b.marks[wk]||{}){const D=Wk[d]=Wk[d]||{};for(const j in b.marks[wk][d]||{}){const v=b.marks[wk][d][j];if(v=='ok'||!D[j])D[j]=v}}}
+ const uni=(k,key,srt)=>{const A=(o[k]||[]).slice(),seen=new Set(A.map(key));(b[k]||[]).forEach(x=>{const q=key(x);if(!seen.has(q)){A.push(x);seen.add(q)}});if(A.length){if(srt)A.sort((p,q)=>p.d<q.d?-1:p.d>q.d?1:0);o[k]=A}};
+ uni('done',x=>x.d+'|'+x.k);uni('tl',x=>x.d+'|'+x.s+'|'+x.m,1);uni('weights',x=>x.d,1);uni('meas',x=>x.d,1);
+ if(b.log){o.log=o.log||{};for(const n in b.log){const A=o.log[n]=(o.log[n]||[]).slice(),seen=new Set(A.map(x=>x.d+JSON.stringify(x.s)));(b.log[n]||[]).forEach(x=>{const q=x.d+JSON.stringify(x.s);if(!seen.has(q)){A.push(x);seen.add(q)}});A.sort((p,q)=>p.d<q.d?-1:p.d>q.d?1:0);if(A.length>8)A.splice(0,A.length-8)}}
+ ['notes','quick','hist'].forEach(k=>{if(b[k])o[k]=Object.assign({},b[k],o[k]||{})});
+ if(b.lock&&(!o.lock||o.lock.wk<b.lock.wk))o.lock=b.lock;
+ if(!o.profile&&b.profile)o.profile=b.profile;if(b.start&&(!o.start||b.start<o.start))o.start=b.start;
+ return o}
 // Brzi start: odmah prikaži zadnje sačuvano stanje sa telefona, dok se prijava i podaci provjeravaju u pozadini.
 function snapPut(){try{if(uid)localStorage.setItem('trening-snap',JSON.stringify({uid,S}))}catch(e){}}
 function snapClear(){try{localStorage.removeItem('trening-snap')}catch(e){}}
@@ -1262,7 +1272,8 @@ onAuthStateChanged(auth,async u=>{
  if(pre&&!wasPre){pre=false;preDirty=false;uid=null;S=EMPTY();render()}
  if(!S.profile)$('#app').innerHTML='<p class="mute">Učitavam tvoje podatke…</p>';
  try{let snap=null;try{snap=await getDocFromCache(doc(fdb,'users',u.uid))}catch(e){}if(!snap||!snap.exists())snap=await getDoc(doc(fdb,'users',u.uid));
-  const L=snap.exists()?canon(snap.data()):'';if(!(wasPre&&preDirty))S=Object.assign(EMPTY(),snap.exists()?snap.data():{});lastSaved=L}
+  const L=snap.exists()?canon(snap.data()):'',srv=snap.exists()?snap.data():{};
+  if(wasPre){const M=mergeS(srv,S);M.rec1=srv.rec1;S=Object.assign(EMPTY(),M);preDirty=canon(M)!==L}else S=Object.assign(EMPTY(),srv);lastSaved=L}
  catch(e){console.log('[trening] load',e);
   if(wasPre){uid=u.uid;pre=false;if(preDirty){preDirty=false;doSave()}return}
   $('#app').innerHTML='<div class="card"><h3>Ne mogu da učitam tvoje podatke</h3><p class="mute">Provjeri internet pa probaj ponovo. Ništa nije izgubljeno.</p><button class="btn" id="retry">Probaj ponovo</button></div>';
