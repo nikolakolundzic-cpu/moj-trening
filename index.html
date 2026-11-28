@@ -539,6 +539,14 @@ function allowedEx(p){const low=bmi(p)>=30||p.age>=50||hasG(p,'zdr')||p.prob.inc
 function poolFor(p,g){const ok=allowedEx(p);let c=EX.filter(e=>e.g==g&&ok(e));
  if(!c.length)c=EX.filter(e=>e.g==g&&!e.hi&&!e.st.length&&eqSet(p).includes(e.eq));
  return c.sort((a,b)=>(b.d-a.d)||(b.eq>a.eq?1:-1))}
+// Težina u odnosu na tijelo: ako je teg težak za osobu, manje ponavljanja ili kraće vrijeme.
+const loadRef=(e,p)=>{const bw=+p.w||70,l=+p.lvl||1;return (e.g=='gur'||e.g=='vuc'?0.06+0.03*l:0.14+0.06*l)*bw};
+const lastKg=n=>{const L=(S.log||{})[n]||[];for(let i=L.length-1;i>=0;i--){const k=Math.max(0,...L[i].s.map(x=>+x.kg||0));if(k)return k}return 0};
+function loadFit(e,kg,p){const b=Object.assign({},e,{reps:e.r0||e.reps,sec:e.s0||e.sec});delete b.heavy;if(!isWt(e)||!(kg>0)||!p)return b;const k=kg/loadRef(e,p);if(k<=1.05)return b;const f=Math.pow(k,.8);b.heavy=kg;
+ if(b.t)b.sec=Math.max(15,Math.round(b.sec/f/5)*5);else b.reps=Math.max(5,Math.round(b.reps/f));return b}
+function perfFit(e){const l=lastLog(e);if(!l||!l.s||!l.s.length)return e;const avg=l.s.reduce((a,x)=>a+(+x.r||0),0)/l.s.length;
+ if(e.t){if(avg>=10&&avg<l.tg-5)return Object.assign({},e,{sec:Math.min(e.sec,Math.max(15,Math.round(avg/5)*5)),low:1})}else if(avg>=3&&avg<l.tg-1)return Object.assign({},e,{reps:Math.min(e.reps,Math.max(5,Math.round(avg))),low:1});return e}
+const fitEx=(e,p)=>perfFit(loadFit(Object.assign({},e,{r0:e.reps,s0:e.sec}),lastKg(e.n),p));
 function build(p,raw,nb){
  const lvl=+p.lvl,cnt={};
  const G=gp(p),bonus=nb?0:Math.min(3,Math.floor(qualW()/({slow:3,fast:1})[S.prog]||qualW()/2)),adj=nb?0:(S.adj||0);
@@ -555,7 +563,7 @@ function build(p,raw,nb){
   if(mature(p)&&!isReps(p)&&!(S.custom&&S.custom[ckey(p)]&&S.custom[ckey(p)][di])){const c=poolFor(p,'bal').filter(e=>!used.has(e.n));if(c.length){const e=c[di%c.length];used.add(e.n);const ci=D?rec.findIndex(x=>x.g=='core'):-1;if(ci>=0){rec[ci]=e;slots[ci]='bal'}else{rec.push(e);slots.push('bal')}}}
   const cu=!raw&&S.custom&&S.custom[ckey(p)]&&S.custom[ckey(p)][di];
   const list=cu?cu.map(n=>EX.find(e=>e.n==n)).filter(Boolean):rec;
-  return {dn,name:T[k].n,ex:(list.length?list:rec).map(dz),rec:rec.map(e=>e.n),slots,custom:!!(cu&&list.length),rest:Math.max(10,(D?(hasG(p,'zdr')?30:mature(p)?25:p.min==30?15:20):G.rest)+(+S.restAdj||0)),circ:D};
+  return {dn,name:T[k].n,ex:(list.length?list:rec).map(e=>fitEx(dz(e),p)),rec:rec.map(e=>e.n),slots,custom:!!(cu&&list.length),rest:Math.max(10,(D?(hasG(p,'zdr')?30:mature(p)?25:p.min==30?15:20):G.rest)+(+S.restAdj||0)),circ:D};
  });
 }
 const dose=e=>e.sets+' × '+(e.t?e.sec+' s':e.reps+(e.g=='noge'&&/Iskorak|jednoj/.test(e.n)?' po nozi':''));
@@ -1083,7 +1091,7 @@ function swapEx(){const e=W.d.ex[W.i];if(!e||!e.g||!S.profile)return false;const
  c.sort((a,b)=>Math.abs(a.d-e.d)-Math.abs(b.d-e.d)||(a.eq==e.eq?-1:0));const n=c[0];W.sw[W.i].push(n.n);
  const ne=Object.assign({},n,{sets:e.sets});if(n.t){delete ne.reps;ne.sec=e.t?e.sec:(W.d.ex.find(x=>x.t)||{sec:30}).sec}else{delete ne.sec;ne.reps=e.t?(W.d.circ?12:10):e.reps}
  ['mk','pg'].forEach(k=>{if(e[k])ne[k]=e[k]});W.d.ex[W.i]=ne;return true}
-function run(sec,ph,keep){stopTick();W.ph=ph;W.t=sec;if(!keep){W.tt=sec;W.paused=0;announce(ph,sec)}W.end=Date.now()+sec*1000;render();tick=setInterval(()=>{const nt=Math.max(0,Math.ceil((W.end-Date.now())/1000));if(nt===W.t)return;W.t=nt;if(W.t==10&&W.tt>=20)say('Još 10 sekundi',0,1);if(W.t>0&&W.t<=3)tone(660,.08);if(W.t<=0){stopTick();beep();if(ph=='rest'){W.ph='ready';const ne=W.d.ex[W.i];if(S.auto!==false&&ne&&ne.t){run(ne.sec,'work');return}}else{W.rec=W.rec||{};(W.rec[W.i]=W.rec[W.i]||[]).push({r:sec});afterSet()}render();return}const el=$('#clock');if(el)el.textContent=fmt(W.t);const rg=$('#ring');if(rg)rg.style.setProperty('--p',W.t/W.tt)},250)}
+function run(sec,ph,keep){stopTick();W.ph=ph;W.t=sec;if(!keep){W.tt=sec;W.paused=0;announce(ph,sec)}W.end=Date.now()+sec*1000;render();tick=setInterval(()=>{const nt=Math.max(0,Math.ceil((W.end-Date.now())/1000));if(nt===W.t)return;W.t=nt;if(W.t==10&&W.tt>=20)say('Još 10 sekundi',0,1);if(W.t>0&&W.t<=3)tone(660,.08);if(W.t<=0){stopTick();beep();if(ph=='rest'){W.ph='ready';const ne=W.d.ex[W.i];if(S.auto!==false&&ne&&ne.t){run(ne.sec,'work');return}}else{W.rec=W.rec||{};{const kk=(W.kg||{})[W.i];(W.rec[W.i]=W.rec[W.i]||[]).push(kk?{r:sec,kg:kk}:{r:sec})}afterSet()}render();return}const el=$('#clock');if(el)el.textContent=fmt(W.t);const rg=$('#ring');if(rg)rg.style.setProperty('--p',W.t/W.tt)},250)}
 const fmt=s=>s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);
 function logTime(){if(!W||!wT0||W.tLog)return;const sec=Math.round(((wEnd||(W.paused&&W.pT)||Date.now())-wT0)/1000);W.tLog=1;if(sec<60)return;S.tl=(S.tl||[]).concat({d:today(),s:Math.min(sec,10800),m:W.mode||'tr'})}
 const tSum=f=>(S.tl||[]).filter(f).reduce((a,x)=>a+x.s,0);
@@ -1115,10 +1123,10 @@ function vGo(){
  '<div class="acts">'+(W.mode=='str'?'':'<button class="btn blue" id="strgo">Istezanje · 3 min</button>')+'<button class="btn" id="toplan">Nazad na plan</button></div></div>';
  const next=e,swB=e.g&&W.mode!='warm'&&W.mode!='str'?'<button class="btn ghost" id="swap" type="button">⇄ Zamijeni</button>':'';
  let mid;
- if(W.ph=='rest')mid='<div class="ring" id="ring" style="--p:'+(W.t/(W.tt||1))+'"><div><div class="big" id="clock">'+fmt(W.t)+'</div><div class="lbl">'+(d.circ&&W.nr?'odmor prije '+W.set+'. kruga':'odmor')+'</div></div></div><p>Sledeće: <b>'+next.n+'</b> · '+dose(next)+'</p><div class="acts"><button class="btn blue" id="skip">Preskoči odmor</button>'+swB+'</div>';
+ if(W.ph=='rest')mid='<div class="ring" id="ring" style="--p:'+(W.t/(W.tt||1))+'"><div><div class="big" id="clock">'+fmt(W.t)+'</div><div class="lbl">'+(d.circ&&W.nr?'odmor prije '+W.set+'. kruga':'odmor')+'</div></div></div><p>Sledeće: <b>'+next.n+'</b> · '+dose(next)+'</p>'+(isWt(next)&&!W.mode?'<div class="logrow"><label>Težina (kg)<input id="lk" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+((W.kg||{})[W.i]||lastKg(next.n)||'')+'"></label></div>'+(next.heavy?'<p class="mute" style="margin:2px 0 0">'+next.heavy+' kg je teško za tvoju težinu, pa je '+(next.t?'vrijeme kraće':'manje ponavljanja')+'.</p>':''):'')+'<div class="acts"><button class="btn blue" id="skip">Preskoči odmor</button>'+swB+'</div>';
  else if(W.ph=='work')mid='<div class="ring" id="ring" style="--p:'+(W.t/(W.tt||1))+'"><div><div class="big" id="clock">'+fmt(W.t)+'</div><div class="lbl">radi</div></div></div><div class="acts"><button class="btn ghost" id="fin">Završi ranije</button></div>';
  else mid='<div class="ring" style="--p:1"><div><div class="big">'+(e.t?e.sec:e.reps)+'</div><div class="lbl">'+(e.t?'sekundi':'ponavljanja')+'</div></div></div>'+(sugg(e)?'<p class="sug">'+sugg(e)+'</p>':'')+
- (e.t||W.mode?'':'<div class="logrow"><label>Ponavljanja<input id="lr" type="number" inputmode="numeric" min="0" max="200" value="'+e.reps+'"></label>'+(isWt(e)?'<label>Težina (kg)<input id="lk" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+(((W.rec||{})[W.i]||[]).slice(-1)[0]||{kg:sugKg(e)}).kg+'"></label>':'')+'</div>')+'<div class="acts">'+(e.t?'<button class="btn" id="tmr">Pokreni '+e.sec+' s</button>':'<button class="btn" id="fin">Serija gotova</button>')+'<button class="btn ghost" id="skx">Preskoči vježbu</button>'+swB+'</div>';
+ (W.mode||(e.t&&!isWt(e))?'':'<div class="logrow">'+(e.t?'':'<label>Ponavljanja<input id="lr" type="number" inputmode="numeric" min="0" max="200" value="'+e.reps+'"></label>')+(isWt(e)?'<label>Težina (kg)<input id="lk" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+((W.kg||{})[W.i]||(((W.rec||{})[W.i]||[]).slice(-1)[0]||{}).kg||sugKg(e)||'')+'"></label>':'')+'</div>')+(e.heavy?'<p class="mute" style="margin:2px 0 0">'+e.heavy+' kg je teško za tvoju težinu, pa je '+(e.t?'vrijeme kraće':'manje ponavljanja')+'. Lakši teg vraća normalnu dozu.</p>':e.low?'<p class="mute" style="margin:2px 0 0">Prošli put je bilo teško, pa je doza manja. Kad uradiš sve, vraća se.</p>':'')+'<div class="acts">'+(e.t?'<button class="btn" id="tmr">Pokreni '+e.sec+' s</button>':'<button class="btn" id="fin">Serija gotova</button>')+'<button class="btn ghost" id="skx">Preskoči vježbu</button>'+swB+'</div>';
  if(W.paused)mid='<div class="ring paused" style="--p:'+(W.ph=='ready'?1:W.t/(W.tt||1))+'"><div><div class="big">'+(W.ph=='ready'?'❚❚':fmt(W.t))+'</div><div class="lbl">pauza</div></div></div><div class="acts"><button class="btn" id="resw">▶ Nastavi</button></div>';
  return '<div class="wbar"><button class="btn ghost" id="wback" type="button">‹ Plan</button><b>'+esc(d.name)+'</b><span class="el" id="elapsed" aria-label="Proteklo vrijeme">'+elTxt()+'</span><button class="pz'+(W.paused?' on':'')+'" id="pause" type="button" aria-label="'+(W.paused?'Nastavi':'Pauza')+'">'+(W.paused?'▶':'❚❚')+'</button></div><div class="bar"><div style="width:'+Math.round(doneN/tot*100)+'%"></div></div><div class="card live'+(W.ph=='rest'?' resting':'')+'"><p class="mute" style="margin:0">Vježba '+(W.i+1)+' od '+d.ex.length+(e.pg?' · <span class="pgt">program</span>':'')+'</p><h2>'+e.n+'</h2>'+anim(e.n,'big')+'<div class="dots">'+Array.from({length:e.sets},(_,j)=>'<i class="'+(j<W.set-1?'on':'')+'"></i>').join('')+'</div><p class="mute">'+(d.circ?'Krug':'Serija')+' '+W.set+' od '+e.sets+'</p>'+mid+'</div>'+
  '<div class="card howto"><h3>Kako se radi</h3><p>'+e.o+'</p><p><strong>Savjet:</strong> '+e.s+'</p><p>'+ytLink(e.n)+'</p></div><button class="btn ghost" id="quit">Prekini trening</button>';
@@ -1129,9 +1137,10 @@ function bindGo(){
  document.querySelectorAll('[data-rate]').forEach(b=>b.addEventListener('click',()=>{const v=+b.dataset.rate;S.adj=Math.max(-3,Math.min(3,(S.adj||0)+v));S.rates=(S.rates||[]).concat({d:today(),v}).slice(-30);W.rated=v;save();if(S.autoWS){startSpecial('str');return}render()}));on('skip',()=>{stopTick();const ne=W.d.ex[W.i];if(ne&&ne.t)run(ne.sec,'work');else{W.ph='ready';render()}});
  on('pause',()=>{W.paused?resumeW():pauseW()});on('resw',resumeW);
  on('swap',()=>{const b=$('#swap');if(swapEx()){say(S.voice?'Zamjena: '+W.d.ex[W.i].n+', '+sayDose(W.d.ex[W.i]):'');render()}else if(b){b.textContent='Nema druge';b.disabled=true}});
+ {const lk=$('#lk');if(lk)lk.addEventListener('change',()=>{const v=+lk.value||0;W.kg=W.kg||{};if(v)W.kg[W.i]=v;else delete W.kg[W.i];const e=W.d.ex[W.i],ne=loadFit(e,v,S.profile);['mk','pg'].forEach(k=>{if(e[k])ne[k]=e[k]});W.d.ex[W.i]=ne;render()})}
  on('tmr',()=>run(W.d.ex[W.i].sec,'work'));on('fin',()=>{stopTick();const e=W.d.ex[W.i];W.rec=W.rec||{};const R=W.rec[W.i]=W.rec[W.i]||[];
   if(W.ph=='ready'&&!e.t){const r=+(($('#lr')||{}).value||e.reps),k=$('#lk')?+$('#lk').value||0:0;R.push(k?{r,kg:k}:{r})}
-  else if(e.t)R.push({r:W.ph=='work'?e.sec-W.t:e.sec});
+  else if(e.t){const kk=(W.kg||{})[W.i];R.push(Object.assign({r:W.ph=='work'?e.sec-W.t:e.sec},kk?{kg:kk}:{}))}
   afterSet();render()});
  on('skx',()=>{stopTick();if(W.k>=0)setMark(wkStart(0),W.k,W.i,'no');if(W.d.circ){W.sk=W.sk||{};W.sk[W.i]=1;cNext()}else nextEx();render()});
  {const q=$('#quit');if(q)q.addEventListener('click',()=>{if(!q.dataset.sure){q.dataset.sure=1;q.textContent='Sigurno prekidaš? Dodirni ponovo';q.classList.add('warn');setTimeout(()=>{if(q.isConnected){delete q.dataset.sure;q.textContent='Prekini trening';q.classList.remove('warn')}},3000);return}stopTick();unwake();if(W&&W.mode!='warm'&&W.ph!='done'){logTime();save()}W=null;wT0=null;setTab('plan')})}
