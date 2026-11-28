@@ -381,7 +381,7 @@ const fb=initializeApp(firebaseConfig),auth=getAuth(fb),fdb=initializeFirestore(
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMPTY=()=>({profile:null,start:null,weights:[],done:[],skin:null});
-let pre=false,preDirty=false,S=EMPTY(),uid=null,authReady=false,saveT=null,saving=Promise.resolve(),lastSaved='',unsub=null;
+let pre=false,preDirty=false,preBase='',S=EMPTY(),uid=null,authReady=false,saveT=null,saving=Promise.resolve(),lastSaved='',unsub=null;
 const canon=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 function doSave(){if(!uid)return;if(pre){preDirty=true;return}const u=uid;if(S.remind&&S.profile){const days={},td=today();for(const off of [0,1,2,3]){const wk=wkStart(off),plan=planFor(wk);plan.forEach((d,i)=>{const dt=dateOf(wk,i,d.dn);if(dt&&dt>=td)days[dt]=d.name})}S.remind.days=days;S.remind.until=addD(wkStart(3),6);const wt={};build(S.profile).forEach(d=>{wt[DIDX[d.dn]]=d.name});S.remind.week=wt}const body=JSON.parse(JSON.stringify(S)),js=canon(body);if(js===lastSaved)return;lastSaved=js;snapPut();saving=saving.then(()=>setDoc(doc(fdb,'users',u),body)).catch(e=>console.log('[trening] save',e));saveStats(u)}
 let lastStats='';function saveStats(u){if(!S.profile)return;const p=S.profile,wk={};for(let o=0;o>=-3;o--){const w=wkStart(o);if(!S.start||addD(w,6)>=S.start)wk[w]=summ(o).okp}
@@ -1263,7 +1263,7 @@ function mergeS(a,b){const o=JSON.parse(JSON.stringify(a||{}));b=b||{};
 // Brzi start: odmah prikaži zadnje sačuvano stanje sa telefona, dok se prijava i podaci provjeravaju u pozadini.
 function snapPut(){try{if(uid)localStorage.setItem('trening-snap',JSON.stringify({uid,S}))}catch(e){}}
 function snapClear(){try{localStorage.removeItem('trening-snap')}catch(e){}}
-try{const sn=JSON.parse(localStorage.getItem('trening-snap')||'null');if(sn&&sn.uid&&sn.S&&sn.S.profile){uid=sn.uid;S=Object.assign(EMPTY(),sn.S);lastSaved=canon(sn.S);pre=true;authReady=true;if(S.skin){skin=S.skin;applySkin()}tab='plan';render()}}catch(e){console.log('[trening] snap',e)}
+try{const sn=JSON.parse(localStorage.getItem('trening-snap')||'null');if(sn&&sn.uid&&sn.S&&sn.S.profile){uid=sn.uid;S=Object.assign(EMPTY(),sn.S);lastSaved=canon(sn.S);preBase=lastSaved;pre=true;authReady=true;if(S.skin){skin=S.skin;applySkin()}tab='plan';render()}}catch(e){console.log('[trening] snap',e)}
 onAuthStateChanged(auth,async u=>{
  authReady=true;
  if(unsub){unsub();unsub=null}
@@ -1273,7 +1273,7 @@ onAuthStateChanged(auth,async u=>{
  if(!S.profile)$('#app').innerHTML='<p class="mute">Učitavam tvoje podatke…</p>';
  try{let snap=null;try{snap=await getDocFromCache(doc(fdb,'users',u.uid))}catch(e){}if(!snap||!snap.exists())snap=await getDoc(doc(fdb,'users',u.uid));
   const L=snap.exists()?canon(snap.data()):'',srv=snap.exists()?snap.data():{};
-  if(wasPre){const M=mergeS(srv,S);M.rec1=srv.rec1;S=Object.assign(EMPTY(),M);preDirty=canon(M)!==L}else S=Object.assign(EMPTY(),srv);lastSaved=L}
+  if(wasPre&&L===preBase){preDirty=canon(S)!==L}else if(wasPre){const M=mergeS(srv,S);M.rec1=srv.rec1;S=Object.assign(EMPTY(),M);preDirty=canon(M)!==L}else S=Object.assign(EMPTY(),srv);lastSaved=L}
  catch(e){console.log('[trening] load',e);
   if(wasPre){uid=u.uid;pre=false;if(preDirty){preDirty=false;doSave()}return}
   $('#app').innerHTML='<div class="card"><h3>Ne mogu da učitam tvoje podatke</h3><p class="mute">Provjeri internet pa probaj ponovo. Ništa nije izgubljeno.</p><button class="btn" id="retry">Probaj ponovo</button></div>';

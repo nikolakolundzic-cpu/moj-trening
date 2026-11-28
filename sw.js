@@ -4,7 +4,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js');
 try { firebase.initializeApp(self.firebaseConfig); firebase.messaging(); } catch (e) {}
 
-const CACHE = 'trening-v15';
+const CACHE = 'trening-v16';
 const SHELL = ['./', './index.html', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './manifest-roze.webmanifest', './apple-touch-icon.png', './apple-touch-icon-roze.png', './icon-192-roze.png', './icon-512-roze.png'];
 const LIBS = ['app', 'auth', 'firestore', 'messaging'].map(n => 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '.js');
 
