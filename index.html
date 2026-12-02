@@ -352,7 +352,7 @@ details[open]>*:not(summary){animation:fin .14s ease-out}
 .live .acts>.btn:not(.ghost){flex:1 1 100%;max-width:340px}
 .live .acts>.btn.ghost{flex:1 1 0;min-width:0;max-width:170px;padding-left:8px;padding-right:8px;white-space:nowrap;font-size:15px}
 .live .acts>.btn.ghost:only-child{max-width:340px}
-.anim.big{touch-action:none;cursor:grab}
+.anim.big,.anim.demo{touch-action:none;cursor:grab}
 .v3{display:flex;justify-content:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
 .v3 .chip{padding:5px 12px!important;font-size:14px!important;min-height:0}
 .v3h{text-align:center;font-size:12px;color:var(--mute);margin:4px 0 0}
@@ -832,7 +832,7 @@ function setup(el){
  const hd=document.createElementNS(NS,'circle');hd.setAttribute('r','9');hd.setAttribute('fill','var(--ink)');g.appendChild(hd);
  const D=[];for(let i=0;i<db;i++){const r=document.createElementNS(NS,'rect');r.setAttribute('width','16');r.setAttribute('height','7');r.setAttribute('rx','2');r.setAttribute('fill','var(--red)');g.appendChild(r);D.push(r)}
  const fr=FRONT.has(key);
- el._a={m,L,hd,D,fr,base:fr?Math.PI/2:0,pr:el.querySelector('.prop'),shd:el.querySelector('.shd'),big:el.classList.contains('big')};
+ el._a={m,L,hd,D,fr,base:fr?Math.PI/2:0,pr:el.querySelector('.prop'),shd:el.querySelector('.shd'),big:el.classList.contains('big')||el.classList.contains('demo')};
  if(el._a.big&&!el._d3){el._d3=1;let st=null;
   el.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,d:V3.d,ph:V3.ph};V3.auto=false;try{el.setPointerCapture(e.pointerId)}catch(_){}e.stopPropagation();syncV3()});
   el.addEventListener('pointermove',e=>{if(!st)return;V3.d=st.d+(e.clientX-st.x)*0.013;V3.ph=Math.max(0,Math.min(0.55,st.ph+(e.clientY-st.y)*0.006));V3.to=null;e.preventDefault();e.stopPropagation()});
@@ -856,11 +856,11 @@ function drawA(el,ts){
   l.setAttribute('opacity',(0.4+0.6*Math.max(0,Math.min(1,(z+8)/16))).toFixed(2))});
  const h=S2.h;hd.setAttribute('cx',h[0].toFixed(1));hd.setAttribute('cy',h[1].toFixed(1));
  D.forEach((r,j)=>{const w=S2[j?'w2':'w'];r.setAttribute('x',(w[0]-8).toFixed(1));r.setAttribute('y',(w[1]-3.5).toFixed(1))});
- if(pr){const a=fr?sn:c,o=Math.max(0,(Math.abs(a)-0.8)/0.2);pr.setAttribute('opacity',o.toFixed(2));pr.setAttribute('transform',a<0?'translate(200,0) scale(-1,1)':'')}
+ if(pr&&m.pr!='pbar'&&m.pr!='bar'){const a=fr?sn:c,o=Math.max(0,(Math.abs(a)-0.8)/0.2);pr.setAttribute('opacity',o.toFixed(2));pr.setAttribute('transform',a<0?'translate(200,0) scale(-1,1)':'')}
  if(shd)shd.setAttribute('ry',(2+14*sp).toFixed(1));
 }
 const v3ctl=name=>MAPM[name]?'<div class="v3"><button type="button" class="chip" data-v3="side">Bočno</button><button type="button" class="chip" data-v3="front">Sprijeda</button><button type="button" class="chip'+(V3.auto?' on':'')+'" data-v3="spin">↻ Okreći</button></div><p class="v3h">Povuci po čovječuljku da ga okreneš.</p>':'';
-document.addEventListener('click',e=>{const b=e.target.closest('[data-v3]');if(!b)return;const v=b.dataset.v3,sv=document.querySelector('svg.anim.big'),fr=sv&&sv._a?sv._a.fr:false;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v3]');if(!b)return;const v=b.dataset.v3,sv=(b.closest('details,.live')||document).querySelector('svg.anim.big,svg.anim.demo'),fr=sv&&sv._a?sv._a.fr:false;
  if(v=='spin'){V3.auto=!V3.auto;V3.to=null}else{V3.auto=false;V3.ph=v=='front'?0.15:0;V3.to=(v=='front')===fr?0:(fr?-Math.PI/2:Math.PI/2);const tw=2*Math.PI;V3.d=((V3.d%tw)+tw*1.5)%tw-tw/2}syncV3()});
 setInterval(()=>{if(V3.auto)V3.d+=0.035;else if(V3.to!=null){V3.d+=(V3.to-V3.d)*0.22;if(Math.abs(V3.to-V3.d)<0.003){V3.d=V3.to;V3.to=null}}},40);
 const t0=Date.now();
@@ -921,7 +921,7 @@ Object.assign(MOT,{
 Object.assign(MAPM,{'Statički čučanj na platformi':['vsq','vibration plate squat'],'Podizanje na prste na platformi':['vcalf','vibration plate calf raise'],'Iskorak sa nogom na platformi':['vlg','vibration plate lunge'],'Most sa stopalima na platformi':['vbr','vibration plate glute bridge'],'Plank sa laktovima na platformi':['vpl','vibration plate plank'],'Sklek sa rukama na platformi':['vpu','vibration plate push up']});
 
 const mkBtns=(key,v)=>'<div class="mk"><button class="mb ok'+(v=='ok'?' on':'')+'" data-mk="'+key+'|ok" aria-label="Odrađeno" aria-pressed="'+(v=='ok')+'">✓</button><button class="mb no'+(v=='no'?' on':'')+'" data-mk="'+key+'|no" aria-label="Nije odrađeno" aria-pressed="'+(v=='no')+'">✗</button></div>';
-const exLi=(e,key,v)=>'<li class="'+(v||'')+'">'+anim(e.n,'thumb')+'<div><b>'+e.n+'</b><br><span class="dose">'+dose(e)+'</span>'+(sugg(e)?'<br><span class="sug">'+sugg(e)+'</span>':'')+'</div>'+mkBtns(key,v)+'<details><summary>Kako se radi</summary>'+anim(e.n,'demo')+e.o+' <br><strong>Savjet:</strong> '+e.s+'<br>'+ytLink(e.n)+'</details></li>';
+const exLi=(e,key,v)=>'<li class="'+(v||'')+'">'+anim(e.n,'thumb')+'<div><b>'+e.n+'</b><br><span class="dose">'+dose(e)+'</span>'+(sugg(e)?'<br><span class="sug">'+sugg(e)+'</span>':'')+'</div>'+mkBtns(key,v)+'<details><summary>Kako se radi</summary>'+anim(e.n,'demo')+v3ctl(e.n)+e.o+' <br><strong>Savjet:</strong> '+e.s+'<br>'+ytLink(e.n)+'</details></li>';
 function vWeek(sm){
  const sun=new Date().getDay()==0;
  return '<div class="card wkc"><h2 style="margin:0">'+(sun?'Nedeljni izvještaj':'Ova nedelja')+'</h2><p class="mute" style="margin:2px 0 0">'+range(0)+' · '+week()+'. nedelja programa</p>'+
