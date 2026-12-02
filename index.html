@@ -352,6 +352,10 @@ details[open]>*:not(summary){animation:fin .14s ease-out}
 .live .acts>.btn:not(.ghost){flex:1 1 100%;max-width:340px}
 .live .acts>.btn.ghost{flex:1 1 0;min-width:0;max-width:170px;padding-left:8px;padding-right:8px;white-space:nowrap;font-size:15px}
 .live .acts>.btn.ghost:only-child{max-width:340px}
+.anim.big{touch-action:none;cursor:grab}
+.v3{display:flex;justify-content:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
+.v3 .chip{padding:5px 12px!important;font-size:14px!important;min-height:0}
+.v3h{text-align:center;font-size:12px;color:var(--mute);margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -816,23 +820,49 @@ const SEG=[['p','k2'],['k2','a2'],['a2','t2'],['s','e2'],['e2','w2'],['s','p'],[
 const anim=(name,cls)=>{const m=MAPM[name];return m?'<svg class="anim '+cls+'" viewBox="0 0 200 140" data-m="'+m[0]+'" data-n="'+esc(name)+'" role="img" aria-label="Animacija vježbe"></svg>':''};
 const ytLink=name=>{const m=MAPM[name];return m?'<a class="yt" href="https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]+' proper form')+'" target="_blank" rel="noopener">▶ Pogledaj video na YouTube-u</a>':''};
 const NS='http://www.w3.org/2000/svg';
+// 3D: poze su crtane bočno (x = naprijed/nazad) ili sprijeda (x = lijevo/desno). Ovdje im dodajemo treću dimenziju i rotiramo.
+const FRONT=new Set(['jj','pa','side','rope','rope2','rope3','abd','shift']);
+const SEG3=[['s2','e2'],['e2','w2'],['p2','k2'],['k2','a2'],['a2','t2'],['s1','s2'],['p1','p2'],['s','p'],['p1','k'],['k','a'],['a','t'],['s1','e'],['e','w']];
+const V3={d:0,ph:0,auto:false};
 function setup(el){
- const m=MOT[el.dataset.m],nm=el.dataset.n;let db=m.db||0;if(nm in MAPMd)db=MAPMd[nm];
- el.innerHTML='<path d="M8 131h184" stroke="var(--line)" stroke-width="2"/><g fill="none" stroke="var(--mute)" stroke-width="2.5" stroke-linecap="round">'+(PR_[m.pr]||'')+'</g>';
+ const key=el.dataset.m,m=MOT[key],nm=el.dataset.n;let db=m.db||0;if(nm in MAPMd)db=MAPMd[nm];
+ el.innerHTML='<ellipse class="shd" cx="100" cy="131" rx="38" ry="3" fill="var(--line)"/><path class="gl" d="M8 131h184" stroke="var(--line)" stroke-width="2"/><g class="prop" fill="none" stroke="var(--mute)" stroke-width="2.5" stroke-linecap="round">'+(PR_[m.pr]||'')+'</g>';
  const g=document.createElementNS(NS,'g');g.setAttribute('stroke-linecap','round');g.setAttribute('stroke-linejoin','round');el.appendChild(g);
- const L=SEG.map((sg,i)=>{const l=document.createElementNS(NS,'line');l.setAttribute('stroke','var(--ink)');l.setAttribute('stroke-width','6');if(i<5)l.setAttribute('opacity','.4');g.appendChild(l);return l});
+ const L=SEG3.map(()=>{const l=document.createElementNS(NS,'line');l.setAttribute('stroke','var(--ink)');l.setAttribute('stroke-width','6');g.appendChild(l);return l});
  const hd=document.createElementNS(NS,'circle');hd.setAttribute('r','9');hd.setAttribute('fill','var(--ink)');g.appendChild(hd);
  const D=[];for(let i=0;i<db;i++){const r=document.createElementNS(NS,'rect');r.setAttribute('width','16');r.setAttribute('height','7');r.setAttribute('rx','2');r.setAttribute('fill','var(--red)');g.appendChild(r);D.push(r)}
- el._a={m,L,hd,D};
+ const fr=FRONT.has(key);
+ el._a={m,L,hd,D,fr,base:fr?Math.PI/2:0,pr:el.querySelector('.prop'),shd:el.querySelector('.shd'),big:el.classList.contains('big')};
+ if(el._a.big&&!el._d3){el._d3=1;let st=null;
+  el.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,d:V3.d,ph:V3.ph};V3.auto=false;try{el.setPointerCapture(e.pointerId)}catch(_){}e.stopPropagation();syncV3()});
+  el.addEventListener('pointermove',e=>{if(!st)return;V3.d=st.d+(e.clientX-st.x)*0.013;V3.ph=Math.max(0,Math.min(0.55,st.ph+(e.clientY-st.y)*0.006));V3.to=null;e.preventDefault();e.stopPropagation()});
+  const up=e=>{st=null};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  ['touchstart','touchmove'].forEach(t=>el.addEventListener(t,e=>e.stopPropagation(),{passive:true}))}
 }
+function syncV3(){document.querySelectorAll('[data-v3=spin]').forEach(b=>b.classList.toggle('on',V3.auto))}
 const ease=x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2;
 function drawA(el,ts){
- if(!el._a)setup(el);const {m,L,hd,D}=el._a,n=m.f.length,dur=(m.d||2200)*(n==2?2:1)/n;
+ if(!el._a)setup(el);const {m,L,hd,D,fr,base,pr,shd,big}=el._a,n=m.f.length,dur=(m.d||2200)*(n==2?2:1)/n;
  const T=ts/dur,i=Math.floor(T)%n,f=ease(T%1),A=m.f[i],B=m.f[(i+1)%n],P=k=>[A[k][0]+(B[k][0]-A[k][0])*f,A[k][1]+(B[k][1]-A[k][1])*f];
- SEG.forEach(([a,b],j)=>{const p=P(a),q=P(b),l=L[j];l.setAttribute('x1',p[0]);l.setAttribute('y1',p[1]);l.setAttribute('x2',q[0]);l.setAttribute('y2',q[1])});
- const h=P('h');hd.setAttribute('cx',h[0]);hd.setAttribute('cy',h[1]);
- D.forEach((r,j)=>{const w=P(j?'w2':'w');r.setAttribute('x',w[0]-8);r.setAttribute('y',w[1]-3.5)});
+ const th=base+(big?V3.d:0),ph=big?V3.ph:0,c=Math.cos(th),sn=Math.sin(th),cp=Math.cos(ph),sp=Math.sin(ph),SW=fr?0:8,HW=fr?0:5;
+ const Q={};
+ for(const k of ['h','s','p','e','w','k','a','t','e2','w2','k2','a2','t2']){const v=P(k);let lat,dep;
+  if(fr){lat=v[0]-100;dep=0}else{dep=v[0]-100;lat=k.endsWith('2')?(/[ew]/.test(k)?-SW:-HW):(/^[ew]$/.test(k)?SW:/^[kat]$/.test(k)?HW:0)}
+  Q[k]=[lat,v[1],dep]}
+ Q.s1=[Q.s[0]+SW,Q.s[1],Q.s[2]];Q.s2=[Q.s[0]-SW,Q.s[1],Q.s[2]];Q.p1=[Q.p[0]+HW,Q.p[1],Q.p[2]];Q.p2=[Q.p[0]-HW,Q.p[1],Q.p[2]];
+ const pr2=q=>{const z=q[0]*c-q[2]*sn;return [100+q[2]*c+q[0]*sn,131-(131-q[1])*cp+z*sp*0.8,z]};
+ const S2={};for(const k in Q)S2[k]=pr2(Q[k]);
+ SEG3.forEach(([a,b],j)=>{const p=S2[a],q=S2[b],l=L[j],z=(p[2]+q[2])/2;l.setAttribute('x1',p[0].toFixed(1));l.setAttribute('y1',p[1].toFixed(1));l.setAttribute('x2',q[0].toFixed(1));l.setAttribute('y2',q[1].toFixed(1));
+  l.setAttribute('opacity',(0.4+0.6*Math.max(0,Math.min(1,(z+8)/16))).toFixed(2))});
+ const h=S2.h;hd.setAttribute('cx',h[0].toFixed(1));hd.setAttribute('cy',h[1].toFixed(1));
+ D.forEach((r,j)=>{const w=S2[j?'w2':'w'];r.setAttribute('x',(w[0]-8).toFixed(1));r.setAttribute('y',(w[1]-3.5).toFixed(1))});
+ if(pr){const a=fr?sn:c,o=Math.max(0,(Math.abs(a)-0.8)/0.2);pr.setAttribute('opacity',o.toFixed(2));pr.setAttribute('transform',a<0?'translate(200,0) scale(-1,1)':'')}
+ if(shd)shd.setAttribute('ry',(2+14*sp).toFixed(1));
 }
+const v3ctl=name=>MAPM[name]?'<div class="v3"><button type="button" class="chip" data-v3="side">Bočno</button><button type="button" class="chip" data-v3="front">Sprijeda</button><button type="button" class="chip'+(V3.auto?' on':'')+'" data-v3="spin">↻ Okreći</button></div><p class="v3h">Povuci po čovječuljku da ga okreneš.</p>':'';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v3]');if(!b)return;const v=b.dataset.v3,sv=document.querySelector('svg.anim.big'),fr=sv&&sv._a?sv._a.fr:false;
+ if(v=='spin'){V3.auto=!V3.auto;V3.to=null}else{V3.auto=false;V3.ph=v=='front'?0.15:0;V3.to=(v=='front')===fr?0:(fr?-Math.PI/2:Math.PI/2);const tw=2*Math.PI;V3.d=((V3.d%tw)+tw*1.5)%tw-tw/2}syncV3()});
+setInterval(()=>{if(V3.auto)V3.d+=0.035;else if(V3.to!=null){V3.d+=(V3.to-V3.d)*0.22;if(Math.abs(V3.to-V3.d)<0.003){V3.d=V3.to;V3.to=null}}},40);
 const t0=Date.now();
 setInterval(()=>{const ts=Date.now()-t0;document.querySelectorAll('svg.anim').forEach(el=>{if(el.getClientRects().length)drawA(el,ts)})},40);
 
@@ -1141,7 +1171,7 @@ function vGo(){
  else mid='<div class="ring" style="--p:1"><div><div class="big">'+(e.t?e.sec:e.reps)+'</div><div class="lbl">'+(e.t?'sekundi':'ponavljanja')+'</div></div></div>'+(sugg(e)?'<p class="sug">'+sugg(e)+'</p>':'')+
  (W.mode||(e.t&&!isWt(e))?'':'<div class="logrow">'+(e.t?'':'<label>Ponavljanja<input id="lr" type="number" inputmode="numeric" min="0" max="200" value="'+e.reps+'"></label>')+(isWt(e)?'<label>Težina (kg)<input id="lk" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+((W.kg||{})[W.i]||(((W.rec||{})[W.i]||[]).slice(-1)[0]||{}).kg||sugKg(e)||'')+'"></label>':'')+'</div>')+(e.heavy?'<p class="mute" style="margin:2px 0 0">'+e.heavy+' kg je teško za tvoju težinu, pa je '+(e.t?'vrijeme kraće':'manje ponavljanja')+'. Lakši teg vraća normalnu dozu.</p>':e.low?'<p class="mute" style="margin:2px 0 0">Prošli put je bilo teško, pa je doza manja. Kad uradiš sve, vraća se.</p>':'')+'<div class="acts">'+(e.t?'<button class="btn" id="tmr">Pokreni '+e.sec+' s</button>':'<button class="btn" id="fin">Serija gotova</button>')+'<button class="btn ghost" id="skx">Preskoči vježbu</button>'+swB+'</div>';
  if(W.paused)mid='<div class="ring paused" style="--p:'+(W.ph=='ready'?1:W.t/(W.tt||1))+'"><div><div class="big">'+(W.ph=='ready'?'❚❚':fmt(W.t))+'</div><div class="lbl">pauza</div></div></div><div class="acts"><button class="btn" id="resw">▶ Nastavi</button></div>';
- return '<div class="wbar"><button class="btn ghost" id="wback" type="button">‹ Plan</button><b>'+esc(d.name)+'</b><span class="el" id="elapsed" aria-label="Proteklo vrijeme">'+elTxt()+'</span><button class="pz'+(W.paused?' on':'')+'" id="pause" type="button" aria-label="'+(W.paused?'Nastavi':'Pauza')+'">'+(W.paused?'▶':'❚❚')+'</button></div><div class="bar"><div style="width:'+Math.round(doneN/tot*100)+'%"></div></div><div class="card live'+(W.ph=='rest'?' resting':'')+'"><p class="mute" style="margin:0">Vježba '+(W.i+1)+' od '+d.ex.length+(e.pg?' · <span class="pgt">program</span>':'')+'</p><h2>'+e.n+'</h2>'+anim(e.n,'big')+'<div class="dots">'+Array.from({length:e.sets},(_,j)=>'<i class="'+(j<W.set-1?'on':'')+'"></i>').join('')+'</div><p class="mute">'+(d.circ?'Krug':'Serija')+' '+W.set+' od '+e.sets+'</p>'+mid+'</div>'+
+ return '<div class="wbar"><button class="btn ghost" id="wback" type="button">‹ Plan</button><b>'+esc(d.name)+'</b><span class="el" id="elapsed" aria-label="Proteklo vrijeme">'+elTxt()+'</span><button class="pz'+(W.paused?' on':'')+'" id="pause" type="button" aria-label="'+(W.paused?'Nastavi':'Pauza')+'">'+(W.paused?'▶':'❚❚')+'</button></div><div class="bar"><div style="width:'+Math.round(doneN/tot*100)+'%"></div></div><div class="card live'+(W.ph=='rest'?' resting':'')+'"><p class="mute" style="margin:0">Vježba '+(W.i+1)+' od '+d.ex.length+(e.pg?' · <span class="pgt">program</span>':'')+'</p><h2>'+e.n+'</h2>'+anim(e.n,'big')+v3ctl(e.n)+'<div class="dots">'+Array.from({length:e.sets},(_,j)=>'<i class="'+(j<W.set-1?'on':'')+'"></i>').join('')+'</div><p class="mute">'+(d.circ?'Krug':'Serija')+' '+W.set+' od '+e.sets+'</p>'+mid+'</div>'+
  '<div class="card howto"><h3>Kako se radi</h3><p>'+e.o+'</p><p><strong>Savjet:</strong> '+e.s+'</p><p>'+ytLink(e.n)+'</p></div><button class="btn ghost" id="quit">Prekini trening</button>';
 }
 function bindGo(){
