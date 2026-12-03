@@ -631,10 +631,11 @@ function vPro(){
   sr('Tajmer kreće sam',tg('auto',S.auto!==false))+
   sr('Zagrijavanje i istezanje',tg('autoWS',!!S.autoWS))+
   sr('Uputstva za vježbe',tg('hideHow',!S.hideHow))+
-  sr('Glasovno vođenje',tg('voice',!!S.voice))+(S.voice?sr('Probaj glas','<button type="button" class="btn ghost" id="vtest" style="min-height:34px;padding:4px 12px;font-size:15px">Pusti</button>'):'')+
+  sr('Glasovno vođenje',tg('voice',!!S.voice))+
+  sr('Zvuk i kad je telefon na tihom',tg('loud',!!S.loud))+(S.voice?sr('Probaj glas','<button type="button" class="btn ghost" id="vtest" style="min-height:34px;padding:4px 12px;font-size:15px">Pusti</button>'):'')+
   pref('Zvuk','sound',[['on','Zvuk'],['vib','Vibracija'],['off','Bez']],'on')+
   pref('Pauze','restAdj',[['-15','Kraće'],['0','Normalno'],['15','Duže']],'0'),
-  'Tajmer sam kreće posle odmora. Zagrijavanje se pusti prije treninga, a istezanje posle. Zadnje 3 sekunde se čuje zvuk, a ekran se ne gasi. Glas najavljuje sledeću vježbu i kaže kad ostane 10 sekundi.')+
+  'Tajmer sam kreće posle odmora. Zagrijavanje se pusti prije treninga, a istezanje posle. Zadnje 3 sekunde se čuje zvuk, a ekran se ne gasi. Glas najavljuje sledeću vježbu i kaže kad ostane 10 sekundi. Ako ne čuješ zvuk jer je iPhone na tihom, uključi „Zvuk i kad je telefon na tihom“; muzika iz druge aplikacije se tada pauzira dok traje trening.')+
  grp('Napredovanje',
   pref('Brzina','prog',[['slow','Sporo'],['norm','Normalno'],['fast','Brzo']],'norm')+
   pref('Korak kg','kgStep',[['0','Auto'],['1','1'],['2','2'],['2.5','2,5']],'0'),
@@ -666,7 +667,7 @@ function bindPro(){
  const vis=()=>{$('#f_days').hidden=draft.mode=='dnev';$('#f_min').hidden=draft.mode!='dnev';$('#f_eq').hidden=draft.loc=='ter'};
  bindSkin();applySkin();
  document.querySelectorAll('[data-tg]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.tg;
-  if(k=='auto'){if(S.auto===false)delete S.auto;else S.auto=false}else if(k=='autoWS'){if(S.autoWS)delete S.autoWS;else S.autoWS=true}else if(k=='hideHow'){if(S.hideHow)delete S.hideHow;else S.hideHow=true}else if(k=='voice'){if(S.voice)delete S.voice;else{S.voice=true;say('Glasovno vođenje je uključeno')}}else return;save();render()}));
+  if(k=='auto'){if(S.auto===false)delete S.auto;else S.auto=false}else if(k=='autoWS'){if(S.autoWS)delete S.autoWS;else S.autoWS=true}else if(k=='hideHow'){if(S.hideHow)delete S.hideHow;else S.hideHow=true}else if(k=='loud'){if(S.loud)delete S.loud;else{S.loud=true;audSess(1);audOn();tone(880,.25);setTimeout(()=>{if(!W)audSess(0)},1500)}}else if(k=='voice'){if(S.voice)delete S.voice;else{S.voice=true;say('Glasovno vođenje je uključeno')}}else return;save();render()}));
  {const sh=$('#shr');if(sh)sh.addEventListener('click',async()=>{const u=location.origin+location.pathname+'?tema='+(skin=='f'?'roze':'narandzasta');
   try{if(navigator.share){await navigator.share({title:'Moj trening',text:'Aplikacija za trening',url:u});return}}catch(e){if(e&&e.name=='AbortError')return}
   try{await navigator.clipboard.writeText(u);sh.textContent='Kopirano'}catch(e){sh.textContent=u}setTimeout(()=>{if(sh.isConnected)sh.textContent='Pošalji link'},2500)})}
@@ -1058,7 +1059,7 @@ function nextTr(){const td=today();let best=null;
  return best}
 function quickDay(){const n=nextTr(),plan=build(S.profile),d=n&&n.off==0?n.d:plan[0];
  return {name:'Kratki trening',rest:20,ex:d.ex.slice(0,4).map(e=>Object.assign({},e,{t:1,sec:40,sets:2}))}}
-function startSpecial(mode){wake();wT0=Date.now();wEnd=null;const d=mode=='str'?strDay():quickDay();W={k:-1,mode,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}setTab('go')}
+function startSpecial(mode){wake();audSess(1);audOn();wT0=Date.now();wEnd=null;const d=mode=='str'?strDay():quickDay();W={k:-1,mode,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}setTab('go')}
 let openDay;
 const pl=(n,a,b,c)=>{const t=n%10,h=n%100;return n+' '+(t==1&&h!=11?a:t>=2&&t<=4&&(h<12||h>14)?b:c)};
 const nEx=n=>pl(n,'vježba','vježbe','vježbi');
@@ -1105,7 +1106,11 @@ function vHist(){
  return rows.length?'<p class="ios-h">Prethodne nedelje</p><div class="card nap"><table>'+rows.join('')+'</table></div>':'';
 }
 let actx=null;
-function tone(f,d){if((S.sound||'on')!='on')return;try{actx=actx||new AudioContext();if(actx.state==='suspended')actx.resume();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=f;g.gain.value=.15;o.start();o.stop(actx.currentTime+d)}catch(e){}}
+// iPhone: zvuk mora biti "otključan" dodirom, a posle poziva/Siri/zaključavanja zna da se zaledi, pa ga budimo na svaki dodir.
+function audOn(){if((S.sound||'on')!='on')return;try{actx=actx||new AudioContext();if(actx.state!=='running')actx.resume();const b=actx.createBuffer(1,1,22050),src=actx.createBufferSource();src.buffer=b;src.connect(actx.destination);src.start(0)}catch(e){}}
+document.addEventListener('pointerdown',()=>{if(W)audOn()},true);
+function audSess(on){try{if(navigator.audioSession)navigator.audioSession.type=on&&S.loud?'playback':'auto'}catch(e){}}
+function tone(f,d){if((S.sound||'on')!='on')return;try{actx=actx||new AudioContext();if(actx.state!=='running')actx.resume();const o=actx.createOscillator(),g=actx.createGain();o.connect(g);g.connect(actx.destination);o.frequency.value=f;g.gain.value=.15;o.start();o.stop(actx.currentTime+d)}catch(e){}}
 function beep(){tone(880,.3);if((S.sound||'on')!='off')try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}
 let wl=null;async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
 function unwake(){try{wl&&wl.release()}catch(e){}wl=null}
@@ -1115,7 +1120,7 @@ let wT0=null,wEnd=null;
 const fmtE=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const elTxt=()=>{const e=fmtE((wEnd||(W&&W.paused&&W.pT)||Date.now())-(wT0||Date.now())),p=S.profile;return isDaily(p)&&W&&W.mode!='str'?e+' <small>/ '+(p.min||20)+':00</small>':e};
 setInterval(()=>{const el=document.getElementById('elapsed');if(el&&wT0&&!wEnd)el.innerHTML=elTxt()},500);
-function startW(k,noWarm){wake();if(!noWarm||!wT0){wT0=Date.now();wEnd=null}if(S.autoWS&&!noWarm){W={k:-1,mode:'warm',next:k,d:warmDay(),i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say('Zagrijavanje. Prva vježba: '+W.d.ex[0].n);setTab('go');return}const d=withMake(planFor(wkStart(0)))[k];W={k,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say(S.voice?'Prva vježba: '+d.ex[0].n+', '+sayDose(d.ex[0]):'');setTab('go')}
+function startW(k,noWarm){wake();audSess(1);audOn();if(!noWarm||!wT0){wT0=Date.now();wEnd=null}if(S.autoWS&&!noWarm){W={k:-1,mode:'warm',next:k,d:warmDay(),i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say('Zagrijavanje. Prva vježba: '+W.d.ex[0].n);setTab('go');return}const d=withMake(planFor(wkStart(0)))[k];W={k,d,i:0,set:1,ph:'ready',t:0,rec:{}};try{actx=actx||new AudioContext()}catch(e){}say(S.voice?'Prva vježba: '+d.ex[0].n+', '+sayDose(d.ex[0]):'');setTab('go')}
 function stopTick(){clearInterval(tick);tick=null}
 let vVoice=null;
 let vUnl=0;
@@ -1146,7 +1151,7 @@ function vTime(){const L=S.tl||[];if(!L.length)return '<p class="ios-h">Vrijeme 
  return '<p class="ios-h">Vrijeme treninga</p><div class="stats tm">'+stat(fmtS(tot),'ukupno')+stat(fmtS(tSum(x=>x.d>=wk)),'ova nedelja')+stat(fmtS(tSum(x=>x.d.slice(0,7)==mo)),'ovaj mjesec')+'</div>'+
  '<div class="card tbars" style="margin-top:0" role="img" aria-label="Minuti treninga po nedeljama">'+W8.map((x,i)=>'<div class="tb'+(i==7?' now':'')+'"><span class="tv">'+(x.s?Math.round(x.s/60):'')+'</span><i style="height:'+Math.round(x.s/mx*100)+'%"></i><span class="tl">'+x.l+'</span></div>').join('')+'</div>'+
  '<p class="ios-f">Minuti po nedeljama. '+(n?'Prosjek '+fmtMin(tSum(x=>x.m!='str')/n)+' po treningu, ukupno '+pl(n,'trening','treninga','treninga')+'. ':'')+'Računa se od '+fmtD(L[0].d)+L[0].d.slice(0,4)+'. Pauza se ne računa.</p>'}
-function finishW(){if(W&&W.mode=='warm'){const k=W.next;stopTick();W=null;startW(k,1);return}stopTick();unwake();wEnd=Date.now();logTime();W.ph='done';W.paused=0;say(W.mode=='str'?'Istezanje je završeno':'Bravo, trening je završen');if(W.k>=0)S.done.push({d:today(),k:W.k});if(W.mode=='quick'){S.quick=S.quick||{};S.quick[today()]=1}save();render()}
+function finishW(){if(W&&W.mode=='warm'){const k=W.next;stopTick();W=null;startW(k,1);return}stopTick();unwake();wEnd=Date.now();setTimeout(()=>audSess(0),2500);logTime();W.ph='done';W.paused=0;say(W.mode=='str'?'Istezanje je završeno':'Bravo, trening je završen');if(W.k>=0)S.done.push({d:today(),k:W.k});if(W.mode=='quick'){S.quick=S.quick||{};S.quick[today()]=1}save();render()}
 function cNext(){const L=W.d.ex.length,R=Math.max(...W.d.ex.map(x=>x.sets));let i=W.i,r=W.set;
  for(let g=0;g<=L*R;g++){i++;if(i>=L){i=0;r++}if(r>R)return finishW();if(!(W.sk||{})[i]&&r<=W.d.ex[i].sets){const nr=r!=W.set;W.i=i;W.set=r;W.nr=nr;return run(nr?Math.max(20,60+(+S.restAdj||0)*2):W.d.rest,'rest')}}
  finishW()}
@@ -1186,7 +1191,7 @@ function bindGo(){
   else if(e.t){const kk=(W.kg||{})[W.i];R.push(Object.assign({r:W.ph=='work'?e.sec-W.t:e.sec},kk?{kg:kk}:{}))}
   afterSet();render()});
  on('skx',()=>{stopTick();if(W.k>=0)setMark(wkStart(0),W.k,W.i,'no');if(W.d.circ){W.sk=W.sk||{};W.sk[W.i]=1;cNext()}else nextEx();render()});
- {const q=$('#quit');if(q)q.addEventListener('click',()=>{if(!q.dataset.sure){q.dataset.sure=1;q.textContent='Sigurno prekidaš? Dodirni ponovo';q.classList.add('warn');setTimeout(()=>{if(q.isConnected){delete q.dataset.sure;q.textContent='Prekini trening';q.classList.remove('warn')}},3000);return}stopTick();unwake();if(W&&W.mode!='warm'&&W.ph!='done'){logTime();save()}W=null;wT0=null;setTab('plan')})}
+ {const q=$('#quit');if(q)q.addEventListener('click',()=>{if(!q.dataset.sure){q.dataset.sure=1;q.textContent='Sigurno prekidaš? Dodirni ponovo';q.classList.add('warn');setTimeout(()=>{if(q.isConnected){delete q.dataset.sure;q.textContent='Prekini trening';q.classList.remove('warn')}},3000);return}stopTick();unwake();audSess(0);if(W&&W.mode!='warm'&&W.ph!='done'){logTime();save()}W=null;wT0=null;setTab('plan')})}
 }
 
 let phURLs=[],phA=null,phB=null;
