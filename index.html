@@ -819,7 +819,7 @@ const MAPM={'Čučanj do stolice':['sqc','chair squat'],'Glute most':['br','glut
 const MAPMd={'Iskorak sa bučicama':2,'Leg press':0};
 const SEG=[['p','k2'],['k2','a2'],['a2','t2'],['s','e2'],['e2','w2'],['s','p'],['p','k'],['k','a'],['a','t'],['s','e'],['e','w']];
 const anim=(name,cls)=>{const m=MAPM[name];return m?'<svg class="anim '+cls+'" viewBox="0 0 200 140" data-m="'+m[0]+'" data-n="'+esc(name)+'" role="img" aria-label="Animacija vježbe"></svg>':''};
-const ytLink=name=>{const m=MAPM[name];return m?'<a class="yt" href="https://www.youtube.com/results?search_query='+encodeURIComponent(m[1]+' proper form')+'" target="_blank" rel="noopener">▶ Pogledaj video na YouTube-u</a>':''};
+const ytLink=name=>'';
 const NS='http://www.w3.org/2000/svg';
 // 3D: poze su crtane bočno (x = naprijed/nazad) ili sprijeda (x = lijevo/desno). Ovdje im dodajemo treću dimenziju i rotiramo.
 const FRONT=new Set(['jj','pa','side','rope','rope2','rope3','abd','shift']);
@@ -922,7 +922,7 @@ Object.assign(MOT,{
 Object.assign(MAPM,{'Statički čučanj na platformi':['vsq','vibration plate squat'],'Podizanje na prste na platformi':['vcalf','vibration plate calf raise'],'Iskorak sa nogom na platformi':['vlg','vibration plate lunge'],'Most sa stopalima na platformi':['vbr','vibration plate glute bridge'],'Plank sa laktovima na platformi':['vpl','vibration plate plank'],'Sklek sa rukama na platformi':['vpu','vibration plate push up']});
 
 const mkBtns=(key,v)=>'<div class="mk"><button class="mb ok'+(v=='ok'?' on':'')+'" data-mk="'+key+'|ok" aria-label="Odrađeno" aria-pressed="'+(v=='ok')+'">✓</button><button class="mb no'+(v=='no'?' on':'')+'" data-mk="'+key+'|no" aria-label="Nije odrađeno" aria-pressed="'+(v=='no')+'">✗</button></div>';
-const exLi=(e,key,v)=>'<li class="'+(v||'')+'">'+anim(e.n,'thumb')+'<div><b>'+e.n+'</b><br><span class="dose">'+dose(e)+'</span>'+(sugg(e)?'<br><span class="sug">'+sugg(e)+'</span>':'')+'</div>'+mkBtns(key,v)+'<details><summary>Kako se radi</summary>'+anim(e.n,'demo')+v3ctl(e.n)+e.o+' <br><strong>Savjet:</strong> '+e.s+'<br>'+ytLink(e.n)+'</details></li>';
+const exLi=(e,key,v)=>'<li class="'+(v||'')+'">'+anim(e.n,'thumb')+'<div><b>'+e.n+'</b><br><span class="dose">'+dose(e)+'</span>'+(sugg(e)?'<br><span class="sug">'+sugg(e)+'</span>':'')+'</div>'+mkBtns(key,v)+'<details><summary>Kako se radi</summary>'+anim(e.n,'demo')+v3ctl(e.n)+e.o+' <br><strong>Savjet:</strong> '+e.s+'</details></li>';
 function vWeek(sm){
  const sun=new Date().getDay()==0;
  return '<div class="card wkc"><h2 style="margin:0">'+(sun?'Nedeljni izvještaj':'Ova nedelja')+'</h2><p class="mute" style="margin:2px 0 0">'+range(0)+' · '+week()+'. nedelja programa</p>'+
@@ -1177,7 +1177,7 @@ function vGo(){
  (W.mode||(e.t&&!isWt(e))?'':'<div class="logrow">'+(e.t?'':'<label>Ponavljanja<input id="lr" type="number" inputmode="numeric" min="0" max="200" value="'+e.reps+'"></label>')+(isWt(e)?'<label>Težina (kg)<input id="lk" type="number" inputmode="decimal" min="0" max="300" step="0.5" value="'+((W.kg||{})[W.i]||(((W.rec||{})[W.i]||[]).slice(-1)[0]||{}).kg||sugKg(e)||'')+'"></label>':'')+'</div>')+(e.heavy?'<p class="mute" style="margin:2px 0 0">'+e.heavy+' kg je teško za tvoju težinu, pa je '+(e.t?'vrijeme kraće':'manje ponavljanja')+'. Lakši teg vraća normalnu dozu.</p>':e.low?'<p class="mute" style="margin:2px 0 0">Prošli put je bilo teško, pa je doza manja. Kad uradiš sve, vraća se.</p>':'')+'<div class="acts">'+(e.t?'<button class="btn" id="tmr">Pokreni '+e.sec+' s</button>':'<button class="btn" id="fin">Serija gotova</button>')+'<button class="btn ghost" id="skx">Preskoči vježbu</button>'+swB+'</div>';
  if(W.paused)mid='<div class="ring paused" style="--p:'+(W.ph=='ready'?1:W.t/(W.tt||1))+'"><div><div class="big">'+(W.ph=='ready'?'❚❚':fmt(W.t))+'</div><div class="lbl">pauza</div></div></div><div class="acts"><button class="btn" id="resw">▶ Nastavi</button></div>';
  return '<div class="wbar"><button class="btn ghost" id="wback" type="button">‹ Plan</button><b>'+esc(d.name)+'</b><span class="el" id="elapsed" aria-label="Proteklo vrijeme">'+elTxt()+'</span><button class="pz'+(W.paused?' on':'')+'" id="pause" type="button" aria-label="'+(W.paused?'Nastavi':'Pauza')+'">'+(W.paused?'▶':'❚❚')+'</button></div><div class="bar"><div style="width:'+Math.round(doneN/tot*100)+'%"></div></div><div class="card live'+(W.ph=='rest'?' resting':'')+'"><p class="mute" style="margin:0">Vježba '+(W.i+1)+' od '+d.ex.length+(e.pg?' · <span class="pgt">program</span>':'')+'</p><h2>'+e.n+'</h2>'+anim(e.n,'big')+v3ctl(e.n)+'<div class="dots">'+Array.from({length:e.sets},(_,j)=>'<i class="'+(j<W.set-1?'on':'')+'"></i>').join('')+'</div><p class="mute">'+(d.circ?'Krug':'Serija')+' '+W.set+' od '+e.sets+'</p>'+mid+'</div>'+
- '<div class="card howto"><h3>Kako se radi</h3><p>'+e.o+'</p><p><strong>Savjet:</strong> '+e.s+'</p><p>'+ytLink(e.n)+'</p></div><button class="btn ghost" id="quit">Prekini trening</button>';
+ '<div class="card howto"><h3>Kako se radi</h3><p>'+e.o+'</p><p><strong>Savjet:</strong> '+e.s+'</p></div><button class="btn ghost" id="quit">Prekini trening</button>';
 }
 function bindGo(){
  const on=(id,f)=>{const b=$('#'+id);if(b)b.addEventListener('click',f)};
