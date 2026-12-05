@@ -599,7 +599,24 @@ function vRemind(){const R=S.remind||{},on=!!R.on,h=R.hour||18;
  return '<p class="ios-h">Podsjetnik</p><div class="ios"><div class="srow"><span class="sl">Podsjetnik na trening</span><span id="rmon"><button type="button" class="tgl'+(on?' on':'')+'" role="switch" aria-checked="'+on+'" data-rmo="'+(on?'0':'1')+'"><span></span></button></span></div>'+
  '<div class="srow"><label class="sl" for="rmh" style="margin:0">Vrijeme</label><select id="rmh" style="width:auto;min-height:36px;padding:4px 10px">'+Array.from({length:17},(_,i)=>i+6).map(x=>'<option value="'+x+'"'+(x==h?' selected':'')+'>'+x+':00</option>').join('')+'</select></div>'+
  (on?'<div class="srow"><span class="sl">Probno obavještenje</span><button type="button" class="btn ghost" id="rmtest" style="min-height:34px;padding:4px 12px;font-size:15px">Pošalji</button></div>':'')+'</div>'+
- '<p class="ios-f" id="rmmsg">Stiže na dan treninga. Na iPhone-u samo kad je aplikacija dodata na početni ekran.</p>'}
+ '<p class="ios-f" id="rmmsg">'+(on?remStatus():'Stiže na dan treninga. Na iPhone-u samo kad je aplikacija dodata na početni ekran.')+'</p>'}
+// stanje podsjetnika na ovom telefonu i kad stiže sledeći
+let pushSt='';
+function remStatus(){const R=S.remind||{},h=R.hour||18,td=today(),nh=new Date().getHours();
+ const nx=Object.keys(R.days||{}).sort().find(d=>d>td||(d==td&&nh<h));
+ const perm=('Notification' in window)?Notification.permission:'none';
+ const dev=perm=='denied'?'⚠️ Obavještenja su zabranjena za ovu aplikaciju. Uključi ih u Podešavanja telefona → Obavještenja → Moj trening.'
+  :perm=='none'?'⚠️ Ovdje obavještenja ne rade. Na iPhone-u otvori aplikaciju sa početnog ekrana.'
+  :perm!='granted'||pushSt=='err'?'⚠️ Ovaj telefon nije prijavljen za obavještenja. Ugasi i ponovo upali podsjetnik.'
+  :pushSt=='ok'?'✓ Ovaj telefon je prijavljen za obavještenja.':'Provjeravam ovaj telefon…';
+ return (nx?'Sledeći podsjetnik: <b>'+WDN[dIdx(nx)].toLowerCase()+' '+fmtD(nx)+' u '+h+':00</b> · '+esc(R.days[nx])+'.<br>':'Nema zakazanih treninga za podsjetnik.<br>')+dev}
+async function refreshPush(){const R=S.remind;if(!R||!R.on||!uid)return;try{
+ if(!('Notification' in window)||Notification.permission!=='granted'){pushSt='err';return}
+ const M=await FCM();if(!(await M.isSupported())){pushSt='err';return}
+ const reg=swReg||await navigator.serviceWorker.ready,tok=await M.getToken(M.getMessaging(fb),{vapidKey:self.vapidKey,serviceWorkerRegistration:reg});
+ if(!tok){pushSt='err';return}pushSt='ok';
+ if(!(R.tokens||[]).includes(tok)){R.tokens=(R.tokens||[]).concat(tok).slice(-5);R.link=location.origin+location.pathname;save()}
+}catch(e){console.log('[trening] push',e);pushSt='err'}finally{const m=$('#rmmsg');if(m&&S.remind&&S.remind.on)m.innerHTML=remStatus()}}
 async function enableRemind(){const msg=t=>{const m=$('#rmmsg');if(m)m.textContent=t};msg('Uključujem…');
  try{
   if(!('Notification' in window)||!(await (await FCM()).isSupported())){msg('Ovaj pregledač ne podržava obavještenja. Na iPhone-u prvo dodaj aplikaciju na početni ekran (Podijeli → Dodaj na početni ekran) i otvori je odatle.');return}
@@ -607,7 +624,7 @@ async function enableRemind(){const msg=t=>{const m=$('#rmmsg');if(m)m.textConte
   const reg=swReg||await Promise.race([navigator.serviceWorker.ready,new Promise((_,j)=>setTimeout(()=>j(new Error('aplikacija još nije spremna, osvježi stranicu i probaj ponovo')),10000))]);
   const M=await FCM(),tok=await M.getToken(M.getMessaging(fb),{vapidKey:self.vapidKey,serviceWorkerRegistration:reg});
   const R=S.remind=Object.assign({hour:18,tokens:[]},S.remind||{});R.on=true;R.tokens=(R.tokens||[]).filter(t=>t!==tok).concat(tok).slice(-5);R.link=location.href.split('#')[0];
-  save();render();msg('Podsjetnik je uključen.');
+  pushSt='ok';save();render();
  }catch(e){console.log('[trening] remind',e);msg('Nije uspjelo: '+(e.code||e.message||e))}}
 function bindRemind(){
  const on=$('#rmon');if(!on)return;
@@ -1325,8 +1342,9 @@ onAuthStateChanged(auth,async u=>{
   if(!snap.exists()||snap.metadata.hasPendingWrites||saveT||W||editDay!==null||tab=='pro')return;
   const js=canon(snap.data());if(js===lastSaved)return;lastSaved=js;S=Object.assign(EMPTY(),snap.data());snapPut();render()},e=>console.log('[trening] sync',e));
  if(S.skin){skin=S.skin;try{localStorage.setItem('trening-skin',skin)}catch(e){}applySkin()}
- if(wasPre){if(canon(S)!==before&&!W&&editDay===null)render();return}
+ if(wasPre){if(canon(S)!==before&&!W&&editDay===null)render();setTimeout(refreshPush,2500);return}
  tab=S.profile?'plan':'pro';render();
+ setTimeout(refreshPush,2500);
 });
 function firstAct(){let best=null;
  for(const wk in (S.marks||{})){const w=S.marks[wk],plan=S.profile?planOf(wk):[];for(const d in w){if(!w[d]||!Object.keys(w[d]).length)continue;const pd=plan[+d];const dd=d=='n'||!pd?wk:(dateOf(wk,+d,pd.dn)||addD(wk,DIDX[pd.dn]));if(!best||dd<best)best=dd}}
