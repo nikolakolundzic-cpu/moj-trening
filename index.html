@@ -1061,7 +1061,7 @@ const KB=[4,6,8,10,12,14,16,18,20,24,28,32,36,40,48];
 const logKg=l=>Math.max(0,...((l&&l.s)||[]).map(x=>+x.kg||0));
 function sugKg(e){const L=(S.log||{})[e.n]||[],l=L[L.length-1],p=L[L.length-2];if(!l)return '';const kg=logKg(l);if(!kg)return '';
  const full=x=>x&&x.s&&x.s.length&&x.s.every(y=>+y.r>=x.tg);if(!(full(l)&&full(p)&&logKg(p)==kg))return kg;
- if(e.eq=='k'){const n=KB.find(x=>x>kg);return n||kg}const st=+S.kgStep||(kg<10?1:2.5);return Math.round((kg+st)*10)/10}
+ if(e.eq=='k')return kg;const st=+S.kgStep||(kg<10?1:2.5);return Math.round((kg+st)*10)/10}
 function sugg(e){const l=lastLog(e);if(!l)return '';const kg=Math.max(0,...l.s.map(x=>+x.kg||0));
  let t='Zadnji put: '+l.s.map(x=>+x.r||0).join(', ')+(e.t?' s':'')+(kg?' · '+kg+' kg':'');
  if(kg&&sugKg(e)>kg)t+=' → '+((S.profile||{}).sex=='m'?'spreman':'spremna')+' si za '+sugKg(e)+' kg';else if(kg&&l.s.some(x=>x.r<l.tg-3))t+=' → ostani na '+kg+' kg';
