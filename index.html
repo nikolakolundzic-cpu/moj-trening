@@ -601,7 +601,10 @@ function vRemind(){const R=S.remind||{},on=!!R.on,h=R.hour||18;
  (on?'<div class="srow"><span class="sl">Probno obavještenje</span><button type="button" class="btn ghost" id="rmtest" style="min-height:34px;padding:4px 12px;font-size:15px">Pošalji</button></div>':'')+'</div>'+
  '<p class="ios-f" id="rmmsg">'+(on?remStatus():'Stiže na dan treninga. Na iPhone-u samo kad je aplikacija dodata na početni ekran.')+'</p>'}
 // stanje podsjetnika na ovom telefonu i kad stiže sledeći
-let pushSt='';
+let pushSt='',testT=null;
+function showTest(){const r=S.remind&&S.remind.testRes,m=$('#rmmsg'),b=$('#rmtest');if(b)b.disabled=false;if(!r||!m)return;clearTimeout(testT);
+ m.innerHTML=r.ok?'✓ Server je poslao obavještenje na '+r.ok+(r.ok==1?' telefon':' telefona')+(r.fail?' (na '+r.fail+' nije uspjelo)':'')+'. Ako nije stiglo, provjeri da obavještenja za Moj trening nisu ugašena ili utišana (Fokus).'
+  :'⚠️ Server nije mogao da pošalje'+(r.err?': '+esc(r.err):'')+'. Ugasi i ponovo upali podsjetnik na ovom telefonu, pa probaj opet.'}
 function remStatus(){const R=S.remind||{},h=R.hour||18,td=today(),nh=new Date().getHours();
  const nx=Object.keys(R.days||{}).sort().find(d=>d>td||(d==td&&nh<h));
  const perm=('Notification' in window)?Notification.permission:'none';
@@ -630,7 +633,8 @@ function bindRemind(){
  const on=$('#rmon');if(!on)return;
  on.addEventListener('click',e=>{const b=e.target.closest('[data-rmo]');if(!b)return;if(b.dataset.rmo=='1')enableRemind();else{S.remind=Object.assign({},S.remind||{},{on:false});save();render()}});
  $('#rmh').addEventListener('change',e=>{S.remind=Object.assign({on:false,tokens:[]},S.remind||{},{hour:+e.target.value});save();$('#rmmsg').textContent='Sačuvano.'});
- const t=$('#rmtest');if(t)t.addEventListener('click',async()=>{try{const reg=swReg||await navigator.serviceWorker.ready;await reg.showNotification('Moj trening',{body:'Ovako izgleda podsjetnik na dan treninga.',icon:'icon-192.png'})}catch(e){$('#rmmsg').textContent='Obavještenje nije prikazano. Provjeri dozvole.'}});
+ const t=$('#rmtest');if(t)t.addEventListener('click',()=>{const m=$('#rmmsg');S.remind.test=Date.now();delete S.remind.testRes;save();flush();if(m)m.textContent='Šaljem preko servera…';t.disabled=true;
+  const at=S.remind.test;clearTimeout(testT);testT=setTimeout(()=>{if(S.remind&&S.remind.test===at&&!(S.remind.testRes&&S.remind.testRes.at===at)){const m2=$('#rmmsg');if(m2)m2.innerHTML='⚠️ Server ne odgovara. Funkcija za podsjetnike nije pokrenuta ili nije ažurirana: u folderu podsjetnici pokreni <b>firebase deploy --only functions</b>.';const b=$('#rmtest');if(b)b.disabled=false}},25000)});
 }
 function vPro(){
  const p=normP(S.profile||{name:'',w:'',h:'',age:'',goal:'zat',lvl:'1',loc:'kuca',days:3,prob:[]});
@@ -1344,6 +1348,7 @@ onAuthStateChanged(auth,async u=>{
  uid=u.uid;pre=false;
  if(preDirty){preDirty=false;doSave()}else snapPut();
  unsub=onSnapshot(doc(fdb,'users',uid),snap=>{
+  {const tr=snap.exists()&&(snap.data().remind||{}).testRes;if(tr&&S.remind&&(!S.remind.testRes||S.remind.testRes.at!==tr.at)){S.remind.testRes=tr;showTest()}}
   if(!snap.exists()||snap.metadata.hasPendingWrites||saveT||W||editDay!==null||tab=='pro')return;
   const js=canon(snap.data());if(js===lastSaved)return;lastSaved=js;S=Object.assign(EMPTY(),snap.data());snapPut();render()},e=>console.log('[trening] sync',e));
  if(S.skin){skin=S.skin;try{localStorage.setItem('trening-skin',skin)}catch(e){}applySkin()}
